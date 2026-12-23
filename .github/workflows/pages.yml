@@ -31,6 +31,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: 固定檔案時間
+        # r/ 與 c/ 的檔名帶內容代號，內容不會變。時間固定，瀏覽器才認得手上的舊檔還能用，不必每次部署都重抓
+        run: for d in r c; do if [ -d "$d" ]; then find "$d" -type f -exec touch -d '2026-01-01T00:00:00Z' {} +; fi; done
       - name: Setup Pages
         uses: actions/configure-pages@v5
       - name: Upload artifact
