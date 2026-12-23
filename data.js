@@ -7,7 +7,7 @@ window.SITE = {
       "title": "蓋下去！大番薯村",
       "line": "八次村長選舉，和村子一起走過 28 年。",
       "facts": "約 10 分鐘・手機直向・5 種語言",
-      "url": "https://vote-bspvillage.babyblackbear.workers.dev/",
+      "url": "",
       "thumb": "assets/cover.webp",
       "alt": "《蓋下去！大番薯村》主視覺：夕陽下的海島，山腳有亮著燈的村屋與燈塔。",
       "text": [
@@ -148,6 +148,7 @@ window.SITE = {
   },
   "words": {
     "play": "開始玩",
+    "soon": "即將上線",
     "more": "看介紹",
     "roam": "自由探索",
     "show": "顯示文字",

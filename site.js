@@ -8,7 +8,9 @@
   for (const p of document.querySelectorAll('.zone-head p,.card p')) phrase(p, p.textContent);
 
   if (S.threads) $('threads').href = S.threads;
-  for (const a of document.querySelectorAll('[data-play]')) a.href = S.games.find(g => g.id === a.dataset.play).url;
+  // 沒有網址的項目還沒公開，按鈕改成不能點的「即將上線」
+  const soon = () => el('span', { className: 'play soon', textContent: W.soon });
+  for (const a of document.querySelectorAll('[data-play]')) { const { url } = S.games.find(g => g.id === a.dataset.play); if (url) a.href = url; else a.replaceWith(soon()); }
 
   function item(p, i) {
     const more = p.text?.length || p.shots?.length, id = 'more-' + p.id;
@@ -24,7 +26,7 @@
     return el('li', {},
       el('img', { className: 'thumb', src: p.thumb, alt: p.alt || '', width: 1200, height: 630, loading: i > 3 ? 'lazy' : 'eager' }),
       el('div', { className: 'what' }, el('h3', { textContent: p.title }), phrase(el('p'), p.line), p.facts && phrase(el('p', { className: 'facts' }), p.facts)),
-      el('div', { className: 'acts' }, el('a', { className: 'play', href: p.url, textContent: p.action || W.play }), btn), box);
+      el('div', { className: 'acts' }, p.url ? el('a', { className: 'play', href: p.url, textContent: p.action || W.play }) : soon(), btn), box);
   }
   function fill(kind, list) {
     $('list-' + kind).replaceChildren(...(list.length ? list.map(item) : [el('li', { className: 'none' }, el('h3', { textContent: W.emptyTitle }), el('p', { textContent: W.emptyText }))]));
