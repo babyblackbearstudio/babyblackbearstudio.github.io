@@ -7,14 +7,16 @@
   let all = 0, got = 0, built = 0, moved = performance.now(), shown = 0, open = false, box, bar, num;
   root.classList.add('loading');
 
+  // 上線時大檔的檔名會帶內容代號（release.py 寫進 window.FILES），內容沒變就沿用訪客手機裡的舊檔；原始碼裡一律用原本的檔名
+  const at = path => new URL(window.FILES?.[path] || path, document.baseURI).href;
   const image = (path, page) => {
     if (!images.has(path)) images.set(path, new Promise((ok, no) => {
-      const go = again => { const i = new Image(); if (!page) i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = () => again ? go(false) : no(new Error('讀不到 ' + path)); i.src = path; };
+      const go = again => { const i = new Image(); if (!page) i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = () => again ? go(false) : no(new Error('讀不到 ' + path)); i.src = at(path); };
       go(true);
     }).catch(e => { images.delete(path); throw e; }));
     return images.get(path);
   };
-  const read = ([path, , tag]) => /\.js$/.test(path) ? import('./' + path) : image(path, tag.includes('p'));
+  const read = ([path, , tag]) => /\.js$/.test(path) ? import(at(path)) : image(path, tag.includes('p'));
   const fetchAll = list => Promise.all(list.map(f => { all += f[1]; return read(f).catch(e => console.warn(e)).then(() => { got += f[1]; moved = performance.now(); }); }));
   const pick = (yes, no = '') => window.ASSETS.filter(([, , t]) => [...yes].every(c => t.includes(c)) && ![...no].some(c => t.includes(c)));
 
@@ -29,11 +31,21 @@
     r();
   }));
 
+  /* 進場後把這次讀過的大檔留在訪客的裝置上（sw.js，只有上線版有），下次來或更新後不必重抓 */
+  const store = async () => {
+    if (!window.FILES || !navigator.serviceWorker) return;
+    try {
+      await navigator.serviceWorker.register('sw.js'); const reg = await navigator.serviceWorker.ready, keep = Object.keys(window.FILES).map(at);
+      const used = [...new Set(performance.getEntriesByType('resource').map(e => e.name))].filter(u => keep.some(k => u === k || (k.endsWith('/') && u.startsWith(k))));
+      reg.active.postMessage({ used, keep });
+    } catch (e) { console.warn('沒有留存檔案，不影響瀏覽', e); }
+  };
+
   const enter = () => {
     if (open) return; open = true; clearInterval(timer); paint(1);
     for (const e of document.querySelectorAll('[inert]')) e.inert = false;
     root.classList.remove('loading'); dispatchEvent(new Event('preload-open'));
-    setTimeout(() => { box.remove(); images.clear(); }, 900);
+    setTimeout(() => { box.remove(); images.clear(); }, 900); setTimeout(store, 2500);
   };
   const paint = v => { shown = v; if (!box) return; const n = Math.round(v * 100); box.style.setProperty('--p', v); num.textContent = n + '%'; bar.setAttribute('aria-valuenow', n); };
   const timer = setInterval(() => {
@@ -44,7 +56,7 @@
   }, 80);
 
   window.PRELOAD = {
-    image, get open() { return open; },
+    image, at, module: path => import(at(path)), get open() { return open; },
     built(v) { built = v; moved = performance.now(); },
     /* room.js 交回「場景搭好了」；傳 null 代表這台裝置沒有 3D，改讀背景圖 */
     async scene(job) {

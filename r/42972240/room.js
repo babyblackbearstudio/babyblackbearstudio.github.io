@@ -1,8 +1,8 @@
 /* 貝比熊工作室的三個場景：書房、玻璃罩裡的遊戲區、抽屜裡的工具區。
    光影已事先算好存在貼圖裡，這裡只負責擺放、鏡頭、轉場，與少量會動的東西。
    座標：x 向右、y 向上、z 朝向觀眾。書房 1 單位約 1 公尺，桌面高度 = 0。 */
-import * as T from './lib/three.module.min.js';
-import { MeshoptDecoder as MESH } from './lib/meshopt_decoder.js';
+import * as T from '../../c/lib-88b95f2e72/three.module.min.js';
+import { MeshoptDecoder as MESH } from '../../c/lib-88b95f2e72/meshopt_decoder.js';
 
 const hero = document.getElementById('home'), canvas = document.getElementById('room');
 const $ = id => document.getElementById(id);
@@ -38,9 +38,9 @@ async function start() {
   gl.info.autoReset = false;
   const cam = new T.PerspectiveCamera(30, 1, .05, 90);
   // 手機：同名的 -s 小圖存在就改讀小圖（build/page.py 產生）
-  const listed = new Set(window.ASSETS.map(a => a[0])), fit = name => { const s = name.replace(/(-n)?(\.\w+)$/, '-s$1$2'); return small && listed.has('r/6b83098c/assets/' + s) ? s : name; };
+  const listed = new Set(window.ASSETS.map(a => a[0])), fit = name => { const s = name.replace(/(-n)?(\.\w+)$/, '-s$1$2'); return small && listed.has('assets/' + s) ? s : name; };
   const tex = async (name, mip = true) => {
-    const t = new T.Texture(await window.PRELOAD.image('r/6b83098c/assets/' + fit(name))); t.needsUpdate = true;
+    const t = new T.Texture(await window.PRELOAD.image('assets/' + fit(name))); t.needsUpdate = true;
     t.colorSpace = T.NoColorSpace; t.anisotropy = 4; if (!mip) { t.generateMipmaps = false; t.minFilter = T.LinearFilter; } return t;
   };
   const dot = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, '#fff'); r.addColorStop(.3, 'rgba(255,255,255,.45)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new T.CanvasTexture(c); })();
@@ -251,7 +251,7 @@ async function start() {
   const INK = { win: .0042, desk: .0032, dome: .0012, drawer: .0032, cloud: .0012, near: .010, train: .010, boat: .008, items: .016, box: .012 };
   const parts = ['wall', 'win', 'desk', 'dome', 'drawer', 'cloud'];
   const [{ GEO }, { TOON }, view, bearT, blinkT, toonT, detT, ...maps] = await Promise.all([
-    import('./geo.js'), import('./geo-bear.js'), tex('view.webp'), tex('bear.webp'), tex('blink.png'), tex('toon.webp'), tex('toon-d.webp'), ...parts.map(p => tex(`bake-${p}.webp`)),
+    window.PRELOAD.module('geo.js'), window.PRELOAD.module('geo-bear.js'), tex('view.webp'), tex('bear.webp'), tex('blink.png'), tex('toon.webp'), tex('toon-d.webp'), ...parts.map(p => tex(`bake-${p}.webp`)),
     document.fonts.load('700 60px "Bear Kai"', words.plate + words.tag + words.stand).catch(() => {})]);
   U.view.value = view;
   const M = {};
@@ -336,14 +336,14 @@ async function start() {
   const MOVING = ['train', 'boat', 'key'];   // 會動的東西不貼底圖
   async function loadZone(name, file, keys, opt) {
     const P = k => !MOVING.includes(k) && EYE[name];
-    const [{ GEO }, ...ms] = await Promise.all([import(file), ...keys.map(k => tex(`bake-${k}.webp`))]);
+    const [{ GEO }, ...ms] = await Promise.all([window.PRELOAD.module(file), ...keys.map(k => tex(`bake-${k}.webp`))]);
     const z = { scene: new T.Scene(), M: {} };
     keys.forEach((k, i) => { const m = new T.Mesh(unpack(GEO[k]), baked(ms[i], { ...opt(k), proj: P(k) })); m.userData.key = 'bake-' + k; m.frustumCulled = false; if (INK[k]) inked(m, INK[k], opt(k)); z.M[k] = m; z.scene.add(m); if (P(k)) EYE[name].solid.push([m.geometry, 0]); });
     return z;
   }
   const BUILD = {
     async games() {
-      const [z, hang] = await Promise.all([loadZone('games', './geo-games.js', ['far', 'near', 'land', 'green', 'out', 'table', 'train', 'boat', 'key'], k => ({ fog: 0, sea: k === 'far', felt: k === 'land', cut: k === 'table' ? -26 : 0, sway: k === 'green' ? .10 : 0 })), tex('hang.webp')]);
+      const [z, hang] = await Promise.all([loadZone('games', 'geo-games.js', ['far', 'near', 'land', 'green', 'out', 'table', 'train', 'boat', 'key'], k => ({ fog: 0, sea: k === 'far', felt: k === 'land', cut: k === 'table' ? -26 : 0, sway: k === 'green' ? .10 : 0 })), tex('hang.webp')]);
       z.clear = '#a9d0e8'; z.clearN = '#0f1c33'; const s = z.scene;
       // 天空是一張水彩染過的背景紙；視線往下看出桌面時接回木頭色
       s.add(paperSky(`float w=vn(n*3.2)*.5+vn(n*7.+3.)*.27+vn(n*15.)*.14+vn(n*31.)*.09,e=n.y+w*.20;c=mix(vec3(.953,.902,.812),vec3(.749,.867,.894),smoothstep(.10,.23,e));c=mix(c,vec3(.435,.690,.839),smoothstep(.23,.54,e));c*=.985+.03*vn(n*160.);c=mix(c,vec3(.55,.38,.25),smoothstep(-.26,-.40,n.y));c=mix(c,mix(vec3(.10,.17,.33),vec3(.04,.07,.15),smoothstep(-.02,.5,n.y)),night);`));
@@ -357,7 +357,7 @@ async function start() {
       return z;
     },
     async tools() {
-      const z = await loadZone('tools', './geo-tools.js', ['items', 'box'], () => ({ fog: 0 })); z.clear = '#5f8a78'; z.clearN = '#0c1019'; const s = z.scene;
+      const z = await loadZone('tools', 'geo-tools.js', ['items', 'box'], () => ({ fog: 0 })); z.clear = '#5f8a78'; z.clearN = '#0c1019'; const s = z.scene;
       s.add(skyDome(`float e=n.y;c=mix(vec3(.30,.47,.40),vec3(.52,.68,.60),smoothstep(-.05,.6,e));c=mix(c,vec3(.93,.72,.50),smoothstep(-.10,-.20,e));c=mix(c,mix(vec3(.05,.05,.07),vec3(.30,.40,.62),smoothstep(.2,.9,e)),night);`));
       if (!window.SITE.tools.length) { const p = label(words.stand, .93, .155, '#f1dcab', '#4a2a12', 60); p.position.set(.15, .125, -.49); s.add(p); }   // 有工具上架後就不掛「準備中」
       const lens = new T.Mesh(new T.CircleGeometry(1.02, 48), new T.MeshBasicMaterial({ color: '#fff3da', transparent: true, opacity: .13, depthWrite: false, side: T.DoubleSide })); lens.position.set(6, 1.75, -2.3); lens.rotation.set(-.17, -.45, 0, 'YXZ'); s.add(lens);

@@ -1,8 +1,8 @@
-@font-face{font-family:"Josefin Sans";font-weight:600;font-display:swap;src:url(assets/josefin.woff2) format("woff2")}
-@font-face{font-family:"Bear Title";font-weight:400 700;font-display:swap;src:url(assets/title.woff2) format("woff2")}
-@font-face{font-family:"Bear Kai";font-weight:700;font-display:swap;src:url(assets/kai.woff2) format("woff2")}
-@font-face{font-family:"Bear Sans";font-weight:400;font-display:swap;src:url(assets/sans-400.woff2) format("woff2")}
-@font-face{font-family:"Bear Sans";font-weight:700;font-display:swap;src:url(assets/sans-700.woff2) format("woff2")}
+@font-face{font-family:"Josefin Sans";font-weight:600;font-display:swap;src:url(../../c/josefin.27b1196df5.woff2) format("woff2")}
+@font-face{font-family:"Bear Title";font-weight:400 700;font-display:swap;src:url(../../c/title.344861d43d.woff2) format("woff2")}
+@font-face{font-family:"Bear Kai";font-weight:700;font-display:swap;src:url(../../c/kai.915219031c.woff2) format("woff2")}
+@font-face{font-family:"Bear Sans";font-weight:400;font-display:swap;src:url(../../c/sans-400.e26eba6c83.woff2) format("woff2")}
+@font-face{font-family:"Bear Sans";font-weight:700;font-display:swap;src:url(../../c/sans-700.d1cbad3b0b.woff2) format("woff2")}
 :root{color-scheme:light;--jade:#4c6d60;--deep:#2c443b;--paper:#f7ecd6;--ink:#35251c;--soft:#6a5445;--orange:#e07a22;--wood:#a87a54;
   --glass:#fbf1dcad;--blur:blur(5px) saturate(1.15);
   --title:"Josefin Sans","Bear Title","PingFang TC","Microsoft JhengHei",sans-serif;--kai:"Bear Kai","LXGW WenKai TC","Kaiti TC","BiauKai",serif;--g:max(20px,5vw)}

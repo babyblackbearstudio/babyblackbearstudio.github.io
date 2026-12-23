@@ -1,5 +1,0 @@
-Fonts in this folder are subsets, all under the SIL Open Font License 1.1 (https://openfontlicense.org).
-josefin.woff2: Josefin Sans
-title.woff2: Chocolate Classical Sans
-kai.woff2: LXGW WenKai TC
-sans-400.woff2, sans-700.woff2: Noto Sans TC
