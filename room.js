@@ -2,6 +2,7 @@
    光影已事先算好存在貼圖裡，這裡只負責擺放、鏡頭、轉場，與少量會動的東西。
    座標：x 向右、y 向上、z 朝向觀眾。書房 1 單位約 1 公尺，桌面高度 = 0。 */
 import * as T from './lib/three.module.min.js';
+import { MeshoptDecoder as MESH } from './lib/meshopt_decoder.js';
 
 const hero = document.getElementById('home'), canvas = document.getElementById('room');
 const $ = id => document.getElementById(id);
@@ -31,11 +32,14 @@ catch { gl = null; }                  // 不支援 3D：停在靜態圖，介面
 window.PRELOAD.scene(gl && start());
 
 async function start() {
+  await MESH.ready;
   gl.outputColorSpace = T.LinearSRGBColorSpace;   // 貼圖已經是最終顏色，直接輸出
   gl.info.autoReset = false;
   const cam = new T.PerspectiveCamera(30, 1, .05, 90);
+  // 手機：同名的 -s 小圖存在就改讀小圖（build/page.py 產生）
+  const listed = new Set(window.ASSETS.map(a => a[0])), fit = name => { const s = name.replace(/(-n)?(\.\w+)$/, '-s$1$2'); return small && listed.has('assets/' + s) ? s : name; };
   const tex = async (name, mip = true) => {
-    const t = new T.Texture(await window.PRELOAD.image('assets/' + name)); t.needsUpdate = true;
+    const t = new T.Texture(await window.PRELOAD.image('assets/' + fit(name))); t.needsUpdate = true;
     t.colorSpace = T.NoColorSpace; t.anisotropy = 4; if (!mip) { t.generateMipmaps = false; t.minFilter = T.LinearFilter; } return t;
   };
   const dot = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, '#fff'); r.addColorStop(.3, 'rgba(255,255,255,.45)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new T.CanvasTexture(c); })();
@@ -153,7 +157,7 @@ async function start() {
      原圖拆成六層、照輪廓吹成立體後貼回去。det 是細節圖：R 毛流細紋、G 落影與皺褶、B 筆觸與織紋。
      明暗兩階、交界帶一條濃色；毛流會撥動交界與頭頂高光；外輪廓用「翻面放大的殼」描線，粗細隨方向變。 */
   function makeToon(g, map, lidT, det) {
-    const s = atob(g.d), a = new Uint8Array(s.length); for (let i = 0; i < a.length; i++) a[i] = s.charCodeAt(i);
+    const a = bytes(g);
     const n = g.n, q16 = new Uint16Array(a.buffer, 0, n * 4), pos = new Float32Array(n * 3), part = new Float32Array(n), geo = new T.BufferGeometry();
     for (let i = 0; i < n; i++) { for (let k = 0; k < 3; k++) pos[i * 3 + k] = g.lo[k] + q16[i * 4 + k] / 65535 * (g.hi[k] - g.lo[k]); part[i] = q16[i * 4 + 3] / 1000; }
     geo.setAttribute('position', new T.BufferAttribute(pos, 3)); geo.setAttribute('part', new T.BufferAttribute(part, 1));
@@ -236,9 +240,8 @@ async function start() {
 
   const INK = { win: .0042, desk: .0032, dome: .0012, drawer: .0032, cloud: .0012, far: .020, near: .012, out: 0, train: .012, boat: .010, items: .016, box: .012 };
   const parts = ['wall', 'win', 'desk', 'dome', 'drawer', 'cloud'];
-  const fileOf = p => `bake-${p}${small && p === 'wall' ? '-s' : ''}.webp`;
   const [{ GEO }, { TOON }, view, bearT, blinkT, toonT, detT, ...maps] = await Promise.all([
-    import('./geo.js'), import('./geo-bear.js'), tex('view.webp'), tex('bear.webp'), tex('blink.png'), tex('toon.webp'), tex('toon-d.webp'), ...parts.map(p => tex(fileOf(p))),
+    import('./geo.js'), import('./geo-bear.js'), tex('view.webp'), tex('bear.webp'), tex('blink.png'), tex('toon.webp'), tex('toon-d.webp'), ...parts.map(p => tex(`bake-${p}.webp`)),
     document.fonts.load('700 60px "Bear Kai"', words.plate + words.tag + words.stand).catch(() => {})]);
   U.view.value = view;
   const M = {};
@@ -742,8 +745,17 @@ async function start() {
   window.__room = { EYE, GEST, play, poke, speak, DRIFT, drift, gest: () => gest && [gest.n, gest.t], loadFace, set free(v) { free(v, true); }, act: v => { actT = v; act = 1; look.until = 0; }, turn: v => { yaw = yawT = v; drift.at = 1e9; }, cam2: () => [yawT, tiltT, yaw], zoom, zoomAt, unzoom, spots, Z, T, bear, step, draw, need, apply, U, cam, stop: () => { halt = true; }, info: () => ({ ...gl.info.render }), tr: () => tr && [tr.phase, tr.t, veil.k.value], snap: async (name, o) => { if (name !== 'home') await need(name); await EYE[name].day(); EYE[name].u.pk.value = 1; tr = null; active = name; if (o) { apply(o, true); if (nightOn) { await dress(Z[name].scene); want.night = U.night.value = 1; } } settle(name); yaw = yawT = 0; step(0); draw(); } };
 }
 
+/* 模型資料由 build/slim.mjs 壓過，解回原本的排列；沒壓過的（d）也讀得懂 */
+function bytes(g) {
+  const un = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)); if (g.d) return un(g.d);
+  const n = g.n, third = g.face ? 4 : 2, size = g.b === 4 ? 4 : 2, io = Math.ceil(n * (12 + third) / 4) * 4, a = new Uint8Array(io + g.i * size), [p, q, r, idx] = g.s.map(un), t = new Uint8Array(n * 4);
+  MESH.decodeVertexBuffer(a.subarray(0, n * 8), n, 8, p); MESH.decodeVertexBuffer(a.subarray(n * 8, n * 12), n, 4, q); MESH.decodeVertexBuffer(t, n, 4, r);
+  for (let i = 0; i < n; i++) for (let k = 0; k < third; k++) a[n * 12 + i * third + k] = t[i * 4 + k];
+  MESH.decodeIndexBuffer(a.subarray(io), g.i, size, idx); return a;
+}
+
 function unpack(g) {
-  const s = atob(g.d), a = new Uint8Array(s.length); for (let i = 0; i < a.length; i++) a[i] = s.charCodeAt(i);
+  const a = bytes(g);
   const n = g.n, q = new Uint16Array(a.buffer, 0, n * 4), u = new Uint16Array(a.buffer, n * 8, n * 2), I = new (g.b === 4 ? Uint32Array : Uint16Array)(a.buffer, Math.ceil(n * 14 / 4) * 4, g.i);
   const p = new Float32Array(n * 3), x = new Uint8Array(n * 2);
   for (let i = 0; i < n; i++) { for (let k = 0; k < 3; k++) p[i * 3 + k] = g.lo[k] + q[i * 4 + k] / 65535 * (g.hi[k] - g.lo[k]); x[i * 2] = a[i * 8 + 6]; x[i * 2 + 1] = a[i * 8 + 7]; }
