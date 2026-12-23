@@ -9,9 +9,9 @@ window.SITE = {
       "line": "八次村長選舉，和村子一起走過 30 年。",
       "facts": "一輪 10 分鐘的時光之旅。",
       "url": "",
-      "thumb": "r/061580cd/assets/cg-1996.webp",
+      "thumb": "r/6b83098c/assets/cg-1996.webp",
       "cover": {
-        "img": "r/061580cd/assets/cover.webp",
+        "img": "r/6b83098c/assets/cover.webp",
         "text": "《蓋下去！大番薯村》主視覺：夕陽下的海島，山腳有亮著燈的村屋與燈塔。"
       },
       "text": [
@@ -20,32 +20,32 @@ window.SITE = {
       ],
       "shots": [
         {
-          "img": "r/061580cd/assets/cg-1996.webp",
+          "img": "r/6b83098c/assets/cg-1996.webp",
           "label": "1996",
           "text": "村子四周都是稻田"
         },
         {
-          "img": "r/061580cd/assets/cg-2004.webp",
+          "img": "r/6b83098c/assets/cg-2004.webp",
           "label": "2004",
           "text": "路上手牽著手的人"
         },
         {
-          "img": "r/061580cd/assets/cg-2008.webp",
+          "img": "r/6b83098c/assets/cg-2008.webp",
           "label": "2008",
           "text": "高鐵從田上開過去"
         },
         {
-          "img": "r/061580cd/assets/cg-2012.webp",
+          "img": "r/6b83098c/assets/cg-2012.webp",
           "label": "2012",
           "text": "湖邊停滿遊覽車"
         },
         {
-          "img": "r/061580cd/assets/cg-2020.webp",
+          "img": "r/6b83098c/assets/cg-2020.webp",
           "label": "2020",
           "text": "街上的人戴起口罩"
         },
         {
-          "img": "r/061580cd/assets/cg-2024.webp",
+          "img": "r/6b83098c/assets/cg-2024.webp",
           "label": "2024",
           "text": "那片田，變成了城市"
         }

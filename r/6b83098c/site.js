@@ -61,7 +61,7 @@
   // 沒有 3D 時的背景圖
   function poster(name) {
     if (window.STAGE || hero.querySelector(`.poster[data-for=${name}]`)) return;
-    const pic = el('picture', { className: 'poster' }, Object.assign(el('source'), { media: '(min-aspect-ratio:1/1)', srcset: `r/061580cd/assets/poster-${name}-wide.webp` }), el('img', { src: `r/061580cd/assets/poster-${name}-tall.webp`, alt: '' }));
+    const pic = el('picture', { className: 'poster' }, Object.assign(el('source'), { media: '(min-aspect-ratio:1/1)', srcset: `r/6b83098c/assets/poster-${name}-wide.webp` }), el('img', { src: `r/6b83098c/assets/poster-${name}-tall.webp`, alt: '' }));
     pic.dataset.for = name; hero.querySelector('.poster').after(pic);
   }
   addEventListener('click', e => {

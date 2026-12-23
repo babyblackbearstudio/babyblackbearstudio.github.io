@@ -13,10 +13,11 @@ const V3 = (...a) => new T.Vector3(...a), clamp = T.MathUtils.clamp, lerp = T.Ma
 const ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
 /* 視角：看向哪裡(at)、從哪個方向看(dir)、一定要入鏡的寬高(box)、可左右轉多少(turn，弧度；lean 是中心偏移，書房往左轉太多時玻璃罩會擋住貝比熊的臉)。
-   dist 固定時改用視野大小去配合畫面，鏡頭才不會退到場景外。 */
+   dist 固定時改用視野大小去配合畫面，鏡頭才不會退到場景外。
+   roam 是自由探索時改用的數值（沒寫的沿用原本，轉動範圍自動放寬 1.25 倍）。 */
 const TAN30 = Math.tan(15 * Math.PI / 180);
 const VIEWS = {
-  home:  { at: [-.03, .31, -.10], dir: [0, .15, 1], box: [1.16, 1.26], wide: [1.95, 1.44], turn: .34, lean: .08 },
+  home:  { at: [-.03, .31, -.10], dir: [0, .15, 1], box: [1.16, 1.26], wide: [1.95, 1.44], turn: .34, lean: .08, roam: { box: [1.75, 1.7], wide: [2.7, 1.95], turn: .62, lean: .06, sway: .42 } },
   games: { at: [.1, 2.6, -4], dir: [0, .06, 13.2], dist: 13.2, box: [10.4, 5.4], wide: [11, 7.6], over: [14, 3.5], turn: .30, sway: .22, tilt: [-.06, .65, 1.1], low: 1.7 },
   tools: { at: [.1, 1.55, -2.6], dir: [0, 1.9, 11.2], dist: 11.4, box: [8.6, 4.6], wide: [9.6, 6.6], over: [11.5, 3.3], turn: .22 },
 };
@@ -37,9 +38,9 @@ async function start() {
   gl.info.autoReset = false;
   const cam = new T.PerspectiveCamera(30, 1, .05, 90);
   // 手機：同名的 -s 小圖存在就改讀小圖（build/page.py 產生）
-  const listed = new Set(window.ASSETS.map(a => a[0])), fit = name => { const s = name.replace(/(-n)?(\.\w+)$/, '-s$1$2'); return small && listed.has('r/061580cd/assets/' + s) ? s : name; };
+  const listed = new Set(window.ASSETS.map(a => a[0])), fit = name => { const s = name.replace(/(-n)?(\.\w+)$/, '-s$1$2'); return small && listed.has('r/6b83098c/assets/' + s) ? s : name; };
   const tex = async (name, mip = true) => {
-    const t = new T.Texture(await window.PRELOAD.image('r/061580cd/assets/' + fit(name))); t.needsUpdate = true;
+    const t = new T.Texture(await window.PRELOAD.image('r/6b83098c/assets/' + fit(name))); t.needsUpdate = true;
     t.colorSpace = T.NoColorSpace; t.anisotropy = 4; if (!mip) { t.generateMipmaps = false; t.minFilter = T.LinearFilter; } return t;
   };
   const dot = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, '#fff'); r.addColorStop(.3, 'rgba(255,255,255,.45)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new T.CanvasTexture(c); })();
@@ -405,16 +406,17 @@ async function start() {
     const p = box($('zone-' + name)); return sideways() && !broad(p) ? [p.r + 10, 46, W - 10, H - 10] : [0, 46, W, p.t + 14];
   }
   function goal(name) {
-    const v = VIEWS[name], [x0, y0, x1, y1] = freeRect(name), [bw, bh] = !sideways() ? v.box : v.over && !roam && broad(box($('zone-' + name))) ? v.over : v.wide;
+    const v = roam ? { ...VIEWS[name], ...VIEWS[name].roam } : VIEWS[name], [x0, y0, x1, y1] = freeRect(name), [bw, bh] = !sideways() ? v.box : v.over && !roam && broad(box($('zone-' + name))) ? v.over : v.wide;
     const ppu = Math.min((x1 - x0) / bw, Math.max(120, y1 - y0) / bh), dir = V3(...v.dir).normalize();
     const at = V3(...v.at); if (v.low && !roam && !sideways()) at.y = v.low;   // 手機有清單時，畫面往下移，多露一點水面
     return { at, dir, d: v.dist ?? H / (2 * ppu * TAN30), tan: v.dist ? H / (2 * ppu * v.dist) : TAN30, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 };
   }
   /* 自由探索：收起所有文字與清單，鏡頭重新對準整個畫面，可轉的角度也放寬 */
-  const turnOf = () => VIEWS[active].turn * (roam ? 1.25 : 1), swayOf = () => (VIEWS[active].sway || VIEWS[active].turn) * (roam ? 1.25 : 1) * DRIFT.reach;   // turn 是拖曳的範圍，sway 是自動來回轉的範圍；tilt 是 [最低, 最高, 拖曳靈敏度]
+  const wideOf = k => roam ? VIEWS[active].roam?.[k] ?? (VIEWS[active][k] || 0) * 1.25 : VIEWS[active][k] || 0;
+  const turnOf = () => wideOf('turn'), swayOf = () => (wideOf('sway') || turnOf()) * DRIFT.reach;   // turn 是拖曳的範圍，sway 是自動來回轉的範圍；tilt 是 [最低, 最高, 拖曳靈敏度]
   /* 沒有拖曳時，鏡頭自己慢慢來回繞著場景轉；按住就停，放手後從停下的角度接著轉 */
   const DRIFT = { lap: 46, reach: .72, rise: .022, rest: 1.4 }, drift = { k: 0, p: 0, dy: -VIEWS.home.lean, dt: 0, at: 0, way: 1 };
-  const lean = () => (VIEWS[active].lean || 0) * (roam ? 1.25 : 1), riseOf = p => DRIFT.rise * Math.sin(p * 1.7);
+  const lean = () => wideOf('lean'), riseOf = p => DRIFT.rise * Math.sin(p * 1.7);
   const level = () => { yawT = tiltT = 0; drift.p = drift.dt = 0; drift.dy = -lean(); };
   function letGo() { const a = swayOf(), y = yawT - lean(), q = Math.asin(clamp(y / a, -1, 1)); drift.p = drift.way > 0 ? q : Math.PI - q; drift.dy = y - a * Math.sin(drift.p); drift.dt = tiltT - riseOf(drift.p); drift.at = U.t.value + DRIFT.rest; drift.k = 0; }
   let aim = false; hero.addEventListener('pointerover', e => { aim = e.pointerType === 'mouse' && !!e.target.closest?.('.spot,.pin'); }); hero.addEventListener('pointerleave', () => { aim = false; });   // 游標停在標籤或觀察點上時先不轉，才好點
@@ -424,7 +426,7 @@ async function start() {
     yawT = lean() + swayOf() * Math.sin(drift.p) + drift.dy; tiltT = riseOf(drift.p) + drift.dt;
   }
   function free(v, now) {
-    if (v === roam) return; roam = v; hush(); unzoom(now); level(); hero.classList.toggle('roam', v); document.documentElement.classList.toggle('roaming', v); if (v) scrollTo({ top: 0, behavior: 'instant' });
+    if (v === roam) return; roam = v; hush(); unzoom(now); level(); hero.classList.toggle('roam', v); document.documentElement.classList.toggle('roaming', v); for (const o of spots) { o.el.disabled = !v; o.el.setAttribute('aria-hidden', !v); } if (v) scrollTo({ top: 0, behavior: 'instant' });
     const b = $('roam'); b.title = v ? words.show : words.roam; b.setAttribute('aria-label', b.title); zoomLimit();
     if (tr) { if (tr.phase === 'in') tr.b = goal(active); } else if (now || calm.matches) set(goal(active)); else pan = { a: copy(cur), b: goal(active), t: 0 }; wake();
   }
@@ -534,14 +536,14 @@ async function start() {
   $('roam').addEventListener('click', () => free(!roam));
   addEventListener('keydown', e => { if (e.key === 'Escape' && roam && !talk) { e.stopImmediatePropagation(); free(false); $('roam').focus({ preventScroll: true }); } }, true);
 
-  /* ---------- 觀察點：點了有一句小對白，再點換下一句。文字在 data.js 的 spots，位置在這裡 ---------- */
+  /* ---------- 觀察點：平常只是一個不能點的小亮點，提醒那裡有東西；自由探索時才換成放大鏡，點了有一句小對白，再點換下一句。文字在 data.js 的 spots，位置在這裡 ---------- */
   const SPOT = {
     home: { window: [.62, .72, -1.3], cup: [.30, .10, .13], paper: [.10, .02, .27] },
     games: { light: [3.45, 1.62, -.5], bridge: [-1.57, 1.5, -5.6], boat: [.35, .34, -1.7] },
     tools: { tape: [-2.85, 1.35, -1.2], button: [2.52, .51, -2.1], ruler: [2.81, 3.07, -6.7] },
   };
   const spots = Object.entries(window.SITE.spots || {}).flatMap(([scene, list]) => list.filter(q => SPOT[scene][q.id] && q.lines.length).map(q => {
-    const el = document.createElement('button'); el.type = 'button'; el.className = 'spot'; el.hidden = true; el.dataset.id = q.id; el.setAttribute('aria-label', q.name); el.innerHTML = '<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="14" cy="14" r="6.6"/><path d="M19 19l5.6 5.6"/></svg>'; $('spots').append(el);
+    const el = document.createElement('button'); el.type = 'button'; el.className = 'spot'; el.hidden = true; el.dataset.id = q.id; el.setAttribute('aria-label', q.name); el.innerHTML = '<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="14" cy="14" r="6.6"/><path d="M19 19l5.6 5.6"/></svg><svg class="glint" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 1C17 11.5 20.5 15 31 16 20.5 17 17 20.5 16 31 15 20.5 11.5 17 1 16 11.5 15 15 11.5 16 1z"/></svg>'; el.disabled = true; el.setAttribute('aria-hidden', 'true'); $('spots').append(el);
     const o = { scene, el, lines: q.lines, i: -1, p: V3(...SPOT[scene][q.id]), x: 0, y: 0, ok: false };
     el.addEventListener('click', () => { if (talk === o && o.i === o.lines.length - 1) return hush(); if (talk !== o) { hush(); o.i = -1; } o.i++; talk = o; window.UI.phrase(sayText, o.lines[o.i]); say.dataset.more = o.i < o.lines.length - 1; say.hidden = false; el.classList.add('on', 'seen'); look.x = o.x / W; look.y = o.y / H; look.until = U.t.value + 6; wake(); });
     return o;
@@ -593,7 +595,7 @@ async function start() {
     if (down && !down.moved && talk) hush();
     else if (down && !down.moved && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 8 && active === 'home' && !tr) {
       const r = canvas.getBoundingClientRect(); ray.setFromCamera(new T.Vector2((e.clientX - r.left) / W * 2 - 1, 1 - (e.clientY - r.top) / H * 2), cam);
-      const h = hits.find(([b]) => ray.ray.intersectsBox(b)); if (h) { if (h[1] === 'bear') poke(); else $('pin-' + h[1]).click(); }
+      const h = hits.find(([b]) => ray.ray.intersectsBox(b)); if (h) { if (h[1] === 'bear') poke(); else if (!roam) $('pin-' + h[1]).click(); }   // 自由探索時點玻璃罩、工具櫃不跳轉，要先關掉自由探索
       look.x = e.offsetX / W; look.y = e.offsetY / H; look.until = U.t.value + 3;
     }
     down = null;
