@@ -412,7 +412,7 @@ async function start() {
   function zoomLimit() {
     const [x0, y0, x1, y1] = freeRect(active), k = Math.max(0, 1 - 1 / zoom.to), w = (x1 - x0) / 2 * k, h = (y1 - y0) / 2 * k;
     zoom.tx = clamp(zoom.tx, -w, w); zoom.ty = clamp(zoom.ty, -h, h);
-    const on = zoom.to > 1.02 || zoom.to < .98; hero.classList.toggle('zoomed', on); canvas.style.touchAction = roam || zoom.to > 1.02 || active !== 'home' ? 'none' : ''; $('unzoom').hidden = !on;
+    const on = zoom.to > 1.02 || zoom.to < .98; hero.classList.toggle('zoomed', on); canvas.style.touchAction = roam || zoom.to > 1.02 || active !== 'home' ? 'none' : '';
   }
   // 讓 (sx,sy) 底下的東西留在原處，倍率變成 z
   function zoomAt(sx, sy, z, now) {
@@ -508,7 +508,6 @@ async function start() {
   addEventListener('keydown', e => { if (e.ctrlKey || e.metaKey || e.altKey || tr || !seen || /INPUT|TEXTAREA/.test(e.target.tagName)) return; if (e.key === '+' || e.key === '=') zoomAt(cur.cx, cur.cy, zoom.to * 1.3); else if (e.key === '-') zoomAt(cur.cx, cur.cy, zoom.to / 1.3); else if (e.key === '0') unzoom(); });
   $('roam').addEventListener('click', () => free(!roam));
   addEventListener('keydown', e => { if (e.key === 'Escape' && roam && !talk) { e.stopImmediatePropagation(); free(false); $('roam').focus({ preventScroll: true }); } }, true);
-  $('unzoom').addEventListener('click', () => { unzoom(); hush(); });
 
   /* ---------- 觀察點：點了有一句小對白，再點換下一句。文字在 data.js 的 spots，位置在這裡 ---------- */
   const SPOT = {
@@ -546,7 +545,7 @@ async function start() {
   function placeBark() {
     if (!barking) return; if (tr || active !== 'home') return mute();
     pv.set(.055, .60, -.50).project(cam); const x = (pv.x + 1) / 2 * W, y = (1 - pv.y) / 2 * H, u = H / (2 * cur.tan * cam.position.distanceTo(pv.set(.055, .60, -.50))) * zoom.z, { kind, w, h } = barking;
-    const X = clamp(x + .33 * u, 14, W - w - 14), Y = clamp(y - .22 * u - h / 2, Math.min(roam ? 14 : freeRect('home')[1] + 10, y - 60), H - h - 14), tx = Math.min(x + .19 * u, X + w * .3) - X, ty = clamp(y - .01 * u - Y, h * .35, h + 26);
+    const m = kind === 'startle' ? 8 + w * .13 : 14, X = clamp(x + .33 * u, m, W - w - m), Y = clamp(y - .22 * u - h / 2, Math.min(roam ? 14 : freeRect('home')[1] + 10, y - 60), H - h - 14), tx = Math.min(x + .19 * u, X + w * .3) - X, ty = clamp(y - .01 * u - Y, h * .35, h + 26);
     bark.style.transform = `translate(${X.toFixed(1)}px,${Y.toFixed(1)}px)`; const d = balloon(kind, w, h, Math.round(tx), Math.round(ty)); if (d !== barking.d) { barking.d = d; for (const p of bark.querySelectorAll('path')) p.setAttribute('d', d); bark.style.setProperty('--ox', `${tx.toFixed(0)}px`); bark.style.setProperty('--oy', `${ty.toFixed(0)}px`); }
   }
   function hush() { if (barking) mute(); if (!talk) return; talk.el.classList.remove('on'); talk = null; say.hidden = true; }

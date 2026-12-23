@@ -4,8 +4,8 @@
   const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(Boolean)); return e; };
 
   // 換行優先斷在標點後面，不把詞切開
-  const phrase = (e, text) => { e.replaceChildren(...text.split(/(?<=[，。！？；・])/).map(t => el('span', { className: 'ph', textContent: t }))); return e; };
-  for (const p of document.querySelectorAll('.zone-head p,.card p')) phrase(p, p.textContent);
+  const phrase = (e, text) => { e.replaceChildren(...text.split(/(?<=[，。！？；・])|(?=（)/).map(t => el('span', { className: 'ph', textContent: t }))); return e; };
+  for (const p of document.querySelectorAll('.intro p,.zone-head p,.card p')) phrase(p, p.textContent);
 
   if (S.threads) $('threads').href = S.threads;
   // 沒有網址的項目還沒公開，按鈕改成不能點的「即將上線」
@@ -38,7 +38,7 @@
     close(kind); const zone = $('zone-' + kind), ul = $('list-' + kind);
     zone.dataset.n = list.length; zone.style.setProperty('--n', Math.min(5, Math.max(2, list.length + 1)));   // 電腦版欄數：大格佔兩欄，最多五欄
     ul.classList.toggle('tiles', !!list.length);
-    ul.replaceChildren(...(list.length ? list.map((p, i) => tile(p, i, e => detail(kind, p, e.currentTarget))) : [el('li', { className: 'none' }, el('h3', { textContent: W.emptyTitle }), el('p', { textContent: W.emptyText }))]));
+    ul.replaceChildren(...(list.length ? list.map((p, i) => tile(p, i, e => detail(kind, p, e.currentTarget))) : [el('li', { className: 'none' }, el('h3', { textContent: W.emptyTitle }), phrase(el('p'), W.emptyText))]));
   }
   fill('games', S.games); fill('tools', S.tools);
 

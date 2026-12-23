@@ -4,12 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>貝比熊工作室</title>
-<meta name="description" content="貝比熊觀看世界的方式。免費的網頁故事小遊戲，一款約 10 分鐘。">
+<meta name="description" content="貝比熊看世界的方式。迷你網頁遊戲、小工具，那些敲敲打打的產物。">
 <meta name="theme-color" content="#4c6d60">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="貝比熊工作室">
 <meta property="og:title" content="貝比熊工作室">
-<meta property="og:description" content="貝比熊觀看世界的方式。免費的網頁故事小遊戲，一款約 10 分鐘。">
+<meta property="og:description" content="貝比熊看世界的方式。迷你網頁遊戲、小工具，那些敲敲打打的產物。">
 <link rel="canonical" href="https://babyblackbearstudio.github.io/">
 <meta property="og:url" content="https://babyblackbearstudio.github.io/">
 <meta property="og:locale" content="zh_TW">
@@ -35,14 +35,14 @@
     <g clip-path="url(#glass)"><path class="sky" d="M20 10h120v130H20z"/><circle class="sun" cx="88" cy="142" r="15"/><path class="far" d="M20 118l26-34 18 20 22-32 26 34 16-14 20 26v24H20z"/><path class="near" d="M20 128q30-16 60-6t62-4v24H20z"/><path class="roof" d="M58 124l9-8 9 8v9H58zM84 126l7-6 7 6v8H84z"/></g>
     <path class="rim" d="M28 138V74a52 52 0 0 1 104 0v64"/><path class="shine" d="M40 112V76a40 40 0 0 1 14-30"/><rect class="base" x="16" y="138" width="128" height="16" rx="8"/>
   </svg>
-  <h2>貝比熊工作室，<br>貝比熊觀看世界的方式。</h2>
-  <p>免費的網頁故事小遊戲，一款約 10 分鐘。</p>
+  <h2>貝比熊工作室，<br>貝比熊看世界的方式。</h2>
+  <p>迷你網頁遊戲、小工具，那些敲敲打打的產物。</p>
   <div class="bar" role="progressbar" aria-label="正在點亮書房" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
   <p class="now"><span class="a">正在點亮書房</span><span class="b">網路有點慢，再等一下</span> <b>0%</b></p>
 </div>
 <header class="top">
-  <a class="mark" href="#home" data-go="home">babyblackbearstudio</a>
-  <nav aria-label="主選單"><a href="#games" data-go="games">遊戲區</a><a href="#tools" data-go="tools">工具區</a><a href="#studio">工作室</a></nav>
+  <a class="mark" href="#home" data-go="home">Baby Black Bear STUDIO</a>
+  <nav aria-label="主選單"><a href="#games" data-go="games">遊戲世界</a><a href="#tools" data-go="tools">工具櫃</a><a href="#studio">工作室介紹</a></nav>
 </header>
 
 <main>
@@ -52,37 +52,36 @@
   <div class="veil" aria-hidden="true"></div>
 
   <div class="intro" id="intro">
-    <h1>貝比熊工作室，<br>貝比熊觀看世界的方式。</h1>
-    <p>免費的網頁故事小遊戲，一款約 10 分鐘。</p>
+    <h1>貝比熊工作室，<br>貝比熊看世界的方式。</h1>
+    <p>迷你網頁遊戲、小工具，那些敲敲打打的產物。</p>
   </div>
 
   <div class="card" id="card">
     <div>
-      <span class="new">最新上架</span>
-      <h2>蓋下去！大番薯村</h2>
-      <p>八次村長選舉，和村子一起走過 28 年。</p>
-      <p class="facts">免費・約 10 分鐘・不用下載</p>
+      <span class="new">最新上線</span>
+      <h2>《蓋下去！大番薯村》</h2>
+      <p>八次村長選舉，和村子一起走過 30 年。</p>
+      <p class="facts">一輪 10 分鐘的時光之旅。</p>
     </div>
     <a class="play" data-play="village" href="#">開始玩</a>
   </div>
 
   <div class="pins" id="pins">
-    <button type="button" class="pin" data-go="games" id="pin-games">進入遊戲區</button>
-    <button type="button" class="pin" data-go="tools" id="pin-tools">打開工具區</button>
+    <button type="button" class="pin" data-go="games" id="pin-games">進入遊戲世界</button>
+    <button type="button" class="pin" data-go="tools" id="pin-tools">打開工具櫃</button>
   </div>
 
   <div class="pins spots" id="spots"></div>
-  <button type="button" class="unzoom" id="unzoom" hidden>看全景</button>
   <button type="button" class="eye" id="roam" aria-label="自由探索" title="自由探索"><svg viewBox="0 0 32 32" aria-hidden="true"><g class="o"><path d="M3.5 16.5C7 10.5 11.3 7.8 16 7.8s9 2.7 12.5 8.7C25 22 20.7 24.6 16 24.6S7 22 3.5 16.5Z"/><circle cx="16" cy="16.2" r="4.7"/><circle class="p" cx="17.6" cy="14.7" r="1.5"/></g><path class="c" d="M4 13.5c3.3 5 7.3 7.3 12 7.3s8.7-2.3 12-7.3M6.9 17.3l-2.3 3M12.3 20.4l-1.2 3.5M19.7 20.4l1.2 3.5M25.1 17.3l2.3 3"/></svg></button>
   <div class="bark" id="bark" role="status" hidden><svg aria-hidden="true"><path/><path/></svg><p></p></div>
   <div class="say-box" id="say" role="status" hidden><p></p></div>
 
   <div class="zone" id="zone-games" hidden>
-    <div class="zone-head"><h2 tabindex="-1">遊戲區</h2><button type="button" class="back" data-go="home">回到書房</button><p>每一款都是貝比熊看過的一段風景，打開網頁就能玩。</p></div>
+    <div class="zone-head"><h2 tabindex="-1">遊戲世界</h2><button type="button" class="back" data-go="home">回到書房</button><p>貝比熊偶然碰見的靈感，成了風景的一部分。人客來坐喔。</p></div>
     <ul class="list" id="list-games"></ul>
   </div>
   <div class="zone" id="zone-tools" hidden>
-    <div class="zone-head"><h2 tabindex="-1">工具區</h2><button type="button" class="back" data-go="home">回到書房</button><p>貝比熊做遊戲時順手做的小工具，打開網頁就能用。</p></div>
+    <div class="zone-head"><h2 tabindex="-1">工具櫃</h2><button type="button" class="back" data-go="home">回到書房</button><p>貝比熊也有日常生活。為了工作、為了興趣，打造了這些。</p></div>
     <ul class="list" id="list-tools"></ul>
   </div>
 </section>
@@ -91,11 +90,11 @@
   <div class="wide">
     <div class="say">
       <h2>關於貝比熊工作室</h2>
-      <p>貝比熊是一隻愛睏的台灣黑熊。牠半瞇著眼看世界，看到在意的事，就做成一個可以走進去的小地方。</p>
-      <p>工作室從台灣的日常和記憶裡找題材，做成打開網頁就能玩的故事小遊戲，也做一些自己用得上的小工具。</p>
+      <p>貝比熊是一隻愛睏的臺灣黑熊。牠半瞇著眼看世界，看到在意的事，就熬夜敲敲打打、把泥土捏成喜歡的模樣。</p>
+      <p>喜歡從島嶼的日常和記憶裡找題材，讓故事牽引著雙手，創作一些令自己有所感觸的事物。</p>
       <dl>
-        <div><dt>作品</dt><dd>免費的網頁故事小遊戲，一款約 10 分鐘</dd></div>
-        <div><dt>推出</dt><dd>不定期，做好會先在 Threads 說</dd></div>
+        <div><dt>專案</dt><dd>免費的迷你網頁遊戲 / 小工具</dd></div>
+        <div><dt>發布</dt><dd>不定期，Threads 上偶爾會有些最新消息</dd></div>
       </dl>
       <a class="follow" id="threads" href="https://www.threads.com/@babyblackbearstudio">到 Threads 追蹤</a>
     </div>
