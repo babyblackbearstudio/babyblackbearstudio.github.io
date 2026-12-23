@@ -17,8 +17,8 @@ const ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t
 const TAN30 = Math.tan(15 * Math.PI / 180);
 const VIEWS = {
   home:  { at: [-.03, .31, -.10], dir: [0, .15, 1], box: [1.16, 1.26], wide: [1.95, 1.44], turn: .34, lean: .08 },
-  games: { at: [.1, 2.6, -4], dir: [0, .06, 13.2], dist: 13.2, box: [10.4, 5.4], wide: [11, 7.6], turn: .22 },
-  tools: { at: [.1, 1.55, -2.6], dir: [0, 1.9, 11.2], dist: 11.4, box: [8.6, 4.6], wide: [9.6, 6.6], turn: .22 },
+  games: { at: [.1, 2.6, -4], dir: [0, .06, 13.2], dist: 13.2, box: [10.4, 5.4], wide: [11, 7.6], over: [14, 3.5], turn: .22 },
+  tools: { at: [.1, 1.55, -2.6], dir: [0, 1.9, 11.2], dist: 11.4, box: [8.6, 4.6], wide: [9.6, 6.6], over: [11.5, 3.3], turn: .22 },
 };
 /* 進出時，書房鏡頭鑽進去的位置 */
 const DIVE = {
@@ -341,7 +341,7 @@ async function start() {
     async tools() {
       const z = await loadZone('tools', './geo-tools.js', ['items', 'box'], () => ({ fog: 0 })); z.clear = '#5a3a22'; z.clearN = '#0c1019'; const s = z.scene;
       s.add(skyDome(`float e=n.y;c=mix(vec3(.30,.19,.11),vec3(1.,.82,.55),smoothstep(.18,.75,e));c=mix(c,mix(vec3(.05,.05,.07),vec3(.30,.40,.62),smoothstep(.2,.9,e)),night);`));
-      const p = label(words.stand, .93, .155, '#f1dcab', '#4a2a12', 60); p.position.set(.15, .125, -.49); s.add(p);
+      if (!window.SITE.tools.length) { const p = label(words.stand, .93, .155, '#f1dcab', '#4a2a12', 60); p.position.set(.15, .125, -.49); s.add(p); }   // 有工具上架後就不掛「準備中」
       beams(s, [[2.3, 8.6, 1.9, 1.5, .26], [1.7, 8.8, 1.2, .8, .16]], [-.27, -1, -.50], 10, '#ffcf8c', '#ffb867'); beams(s, [[5.5, 8, 3.5, .8, .16], [-.5, 8.4, 2.4, .7, .10]], [-.42, -.95, -.52], 10.5, '#ffcf8c', '#243a5e');
       glow(s, .15, .9, -2.3, 4.6, '#ffcf8c', .20, 1, 1.3); const d = dust(s, 90, [-5, .1, -6], [5, 6, 5], .06, .6);
       const lens = new T.Mesh(new T.CircleGeometry(1.02, 48), new T.MeshBasicMaterial({ color: '#fff3da', transparent: true, opacity: .13, depthWrite: false, side: T.DoubleSide })); lens.position.set(6, 1.75, -2.3); lens.rotation.set(-.17, -.45, 0, 'YXZ'); s.add(lens);
@@ -374,14 +374,14 @@ async function start() {
   const sideways = () => W > H * 1.1 && (W >= 900 || H <= 520);
   // 文字以外、可以放主角的畫面範圍（用 offset 量，不受面板滑動動畫影響）
   const box = el => ({ l: el.offsetLeft, t: el.offsetTop, r: el.offsetLeft + el.offsetWidth, b: el.offsetTop + el.offsetHeight });
+  const broad = p => p.r - p.l > W * .5;   // 面板橫跨大半個畫面：場景放在面板上方，用 VIEWS 的 over 拉近，左右可以裁切
   function freeRect(name) {
     if (roam) return [0, 0, W, H];
     if (name === 'home') { const a = box($('intro')), c = box($('card')); return sideways() ? [Math.max(a.r, c.r) + 10, 44, W - 10, H - 12] : [6, a.b + 4, W - 6, c.t - 6]; }
-    const p = box($('zone-' + name)); return sideways() ? [p.r + 10, 46, W - 10, H - 10] : [0, 46, W, p.t + 14];
+    const p = box($('zone-' + name)); return sideways() && !broad(p) ? [p.r + 10, 46, W - 10, H - 10] : [0, 46, W, p.t + 14];
   }
   function goal(name) {
-    const v = VIEWS[name], [x0, y0, x1, y1] = freeRect(name), [bw, bh] = sideways() ? v.wide : v.box;
-    if (!roam) hero.style.setProperty('--roam', sideways() ? '18px' : `${Math.round(H - box($(name === 'home' ? 'card' : 'zone-' + name)).t + (name === 'home' ? 2 : 6))}px`);
+    const v = VIEWS[name], [x0, y0, x1, y1] = freeRect(name), [bw, bh] = !sideways() ? v.box : v.over && !roam && broad(box($('zone-' + name))) ? v.over : v.wide;
     const ppu = Math.min((x1 - x0) / bw, Math.max(120, y1 - y0) / bh), dir = V3(...v.dir).normalize();
     return { at: V3(...v.at), dir, d: v.dist ?? H / (2 * ppu * TAN30), tan: v.dist ? H / (2 * ppu * v.dist) : TAN30, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 };
   }
@@ -400,7 +400,7 @@ async function start() {
   }
   function free(v, now) {
     if (v === roam) return; roam = v; hush(); unzoom(now); level(); hero.classList.toggle('roam', v); document.documentElement.classList.toggle('roaming', v); if (v) scrollTo({ top: 0, behavior: 'instant' });
-    const b = $('roam'); b.textContent = v ? words.show : words.roam; b.setAttribute('aria-pressed', String(v)); zoomLimit();
+    const b = $('roam'); b.title = v ? words.show : words.roam; b.setAttribute('aria-label', b.title); zoomLimit();
     if (tr) { if (tr.phase === 'in') tr.b = goal(active); } else if (now || calm.matches) set(goal(active)); else pan = { a: copy(cur), b: goal(active), t: 0 }; wake();
   }
   const dive = name => ({ ...DIVE[name], cx: W / 2, cy: H / 2, tan: TAN30 });

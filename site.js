@@ -12,24 +12,33 @@
   const soon = () => el('span', { className: 'play soon', textContent: W.soon });
   for (const a of document.querySelectorAll('[data-play]')) { const { url } = S.games.find(g => g.id === a.dataset.play); if (url) a.href = url; else a.replaceWith(soon()); }
 
-  function item(p, i) {
-    const more = p.text?.length || p.shots?.length, id = 'more-' + p.id;
-    const box = more && el('div', { className: 'more', id, hidden: true },
-      ...(p.text || []).map(t => el('p', { textContent: t })),
-      p.shots?.length && el('div', { className: 'shots', tabIndex: 0 }, ...p.shots.map(s =>
-        el('figure', {}, el('img', { src: s.img, loading: 'lazy', width: 900, height: 600, alt: s.text }), el('figcaption', {}, el('b', { textContent: s.label }), s.text)))));
-    const btn = more && el('button', { type: 'button', className: 'plain', textContent: W.more });
-    if (btn) {
-      btn.setAttribute('aria-expanded', 'false'); btn.setAttribute('aria-controls', id);
-      btn.onclick = () => { box.hidden = !box.hidden; btn.textContent = box.hidden ? W.more : W.less; btn.setAttribute('aria-expanded', String(!box.hidden)); if (!box.hidden) { const li = btn.closest('li'), ul = li.parentNode; ul.scrollTo({ top: li.offsetTop - ul.offsetTop, behavior: 'smooth' }); }; };
-    }
-    return el('li', {},
-      el('img', { className: 'thumb', src: p.thumb, alt: p.alt || '', width: 1200, height: 630, loading: i > 3 ? 'lazy' : 'eager' }),
-      el('div', { className: 'what' }, el('h3', { textContent: p.title }), phrase(el('p'), p.line), p.facts && phrase(el('p', { className: 'facts' }), p.facts)),
-      el('div', { className: 'acts' }, p.url ? el('a', { className: 'play', href: p.url, textContent: p.action || W.play }) : soon(), btn), box);
+  /* 清單：一個作品一格，第一格（最新上架）放大。順序由 page.py 依上架日期排好 */
+  const act = p => p.url ? el('a', { className: 'play', href: p.url, textContent: p.action || W.play }) : soon();
+  const badge = (text, wait) => el('span', { className: wait ? 'new wait' : 'new', textContent: text });
+  function tile(p, i, open) {
+    const img = el('img', { src: p.thumb, alt: '', width: 900, height: 600 }), name = el('h3', { textContent: p.title });
+    if (i) return el('li', {}, el('button', { type: 'button', className: 'tile', onclick: open }, img, el('span', { className: 'cap' }, !p.url && badge(W.soon, true), name)));
+    return el('li', { className: 'big' }, img,
+      el('div', { className: 'cap' }, badge(W.new), name, phrase(el('p'), p.line), p.facts && phrase(el('p', { className: 'facts' }), p.facts)),
+      el('div', { className: 'acts' }, act(p), el('button', { type: 'button', className: 'plain', textContent: W.more, onclick: open })));
   }
+  // 介紹：在同一個面板裡取代清單，關掉後回到原來的格子
+  function detail(kind, p, from) {
+    const zone = $('zone-' + kind), ul = $('list-' + kind), h = ul.offsetHeight, shots = [p.cover, ...(p.shots || [])].filter(Boolean);
+    const name = el('h3', { textContent: p.title, tabIndex: -1 });
+    const box = el('div', { className: 'detail' },
+      el('div', { className: 'about' }, name, phrase(el('p'), p.line), p.facts && phrase(el('p', { className: 'facts' }), p.facts), act(p), ...(p.text || []).map(t => el('p', { textContent: t }))),
+      el('button', { type: 'button', className: 'plain all', textContent: W.all, onclick: () => { close(kind); from.focus({ preventScroll: true }); } }),
+      shots.length && el('div', { className: 'shots', tabIndex: 0 }, ...shots.map(s =>
+        el('figure', {}, el('img', { src: s.img, width: 900, height: 600, alt: s.text }), s !== p.cover && el('figcaption', {}, s.label && el('b', { textContent: s.label }), s.text)))));
+    box.style.setProperty('--h', h + 'px'); ul.hidden = true; zone.append(box); name.focus({ preventScroll: true });
+  }
+  function close(kind) { const d = $('zone-' + kind).querySelector('.detail'); if (!d) return false; d.remove(); $('list-' + kind).hidden = false; return true; }
   function fill(kind, list) {
-    $('list-' + kind).replaceChildren(...(list.length ? list.map(item) : [el('li', { className: 'none' }, el('h3', { textContent: W.emptyTitle }), el('p', { textContent: W.emptyText }))]));
+    close(kind); const zone = $('zone-' + kind), ul = $('list-' + kind);
+    zone.dataset.n = list.length; zone.style.setProperty('--n', Math.min(5, Math.max(2, list.length + 1)));   // 電腦版欄數：大格佔兩欄，最多五欄
+    ul.classList.toggle('tiles', !!list.length);
+    ul.replaceChildren(...(list.length ? list.map((p, i) => tile(p, i, e => detail(kind, p, e.currentTarget))) : [el('li', { className: 'none' }, el('h3', { textContent: W.emptyTitle }), el('p', { textContent: W.emptyText }))]));
   }
   fill('games', S.games); fill('tools', S.tools);
 
@@ -41,7 +50,7 @@
     if (name === now) return;
     const was = now, my = ++turn; now = name; if (name === 'home') document.body.classList.remove('in-zone');
     hero.classList.add('moving');
-    for (const z of ['games', 'tools']) $('zone-' + z).hidden = true;
+    for (const z of ['games', 'tools']) { $('zone-' + z).hidden = true; close(z); }
     for (const a of document.querySelectorAll('nav [data-go]')) a.toggleAttribute('aria-current', a.dataset.go === name);
     if (name !== 'home') { hero.dataset.zone = name; $('zone-' + name).hidden = false; poster(name); }
     if (window.STAGE) await window.STAGE.go(name, instant);
@@ -68,7 +77,7 @@
     e.preventDefault(); show('home', { instant: true, focus: false }).then(() => { try { history.pushState(null, '', '#studio'); } catch { /* 同上 */ } $('studio').scrollIntoView({ behavior: 'smooth' }); });
   });
   addEventListener('popstate', () => show(parse()));
-  addEventListener('keydown', e => { if (e.key === 'Escape' && now !== 'home') document.querySelector(`#zone-${now} .back`).click(); });
+  addEventListener('keydown', e => { if (e.key === 'Escape' && now !== 'home') (document.querySelector(`#zone-${now} .detail .all`) || document.querySelector(`#zone-${now} .back`)).click(); });
   window.UI = { phrase, show, fill, ZONES, get now() { return now; } };
   if (parse() !== 'home') show(parse(), { focus: false, instant: true });
 })();
