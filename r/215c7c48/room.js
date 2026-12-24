@@ -44,7 +44,7 @@ async function start() {
     t.colorSpace = T.NoColorSpace; t.anisotropy = 4; if (!mip) { t.generateMipmaps = false; t.minFilter = T.LinearFilter; } return t;
   };
   const dot = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, '#fff'); r.addColorStop(.3, 'rgba(255,255,255,.45)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new T.CanvasTexture(c); })();
-  const black = new T.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); black.needsUpdate = true;
+  const black = new T.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); black.needsUpdate = true; const white = new T.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); white.needsUpdate = true;
 
   /* ---------- 共用的動態參數 ---------- */
   const U = { t: { value: 0 }, wind: { value: 0 }, gloss: { value: 0 }, air: { value: 0 }, yawn: { value: 0 }, view: { value: black }, ink: { value: 0 }, px: { value: new T.Vector3(.002, .002, 1000) }, ph: { value: 800 } };
@@ -55,13 +55,18 @@ async function start() {
     tools: { n: 3, f: 40, crop: 0.225, m: [1,0,0,0,0,0.985914,-0.167253,0,0,0.167253,0.985914,0,0.1,3.45669,8.63942,1], p: [1.09649,0,0,0,0,1.75439,0,0,-0.12,0,-1.16216,-1,0,0,-6.48649,0] },
   };
   function eye(name) {
-    const e = EYES[name], pv = new T.Matrix4().fromArray(e.m).invert(), pp = new T.Matrix4().fromArray(e.p), o = { u: { pm: { value: pp.clone().multiply(pv) }, pc: { value: new T.Vector3(e.m[12], e.m[13], e.m[14]) }, nf: { value: new T.Vector2(e.n, e.f) }, pd: { value: black }, pj: { value: black }, pk: { value: 0 }, pr: { value: new T.Vector4(0, 0, 1, 1) } } };
+    const e = EYES[name], pv = new T.Matrix4().fromArray(e.m).invert(), pp = new T.Matrix4().fromArray(e.p), o = { u: { pm: { value: pp.clone().multiply(pv) }, pc: { value: new T.Vector3(e.m[12], e.m[13], e.m[14]) }, nf: { value: new T.Vector2(e.n, e.f) }, pd: { value: black }, pe: { value: white }, pj: { value: black }, pk: { value: 0 }, pr: { value: new T.Vector4(0, 0, 1, 1) } } };
     // 從算圖鏡位量一次深度，之後就知道哪些面看得到
     const depth = () => {
       const rt = o.rt ||= new T.WebGLRenderTarget(2048, 1280, { format: T.RedFormat, depthTexture: new T.DepthTexture(2048, 1280, T.UnsignedIntType), minFilter: T.NearestFilter, magFilter: T.NearestFilter }), c = new T.PerspectiveCamera(), sc = new T.Scene(), mt = new T.MeshBasicMaterial({ side: T.DoubleSide });
       c.matrixAutoUpdate = false; c.matrix.copy(pv).invert(); c.projectionMatrix.copy(pp); c.projectionMatrixInverse.copy(pp).invert(); c.updateMatrixWorld(true);
       for (const [g, z] of o.solid) { const m = new T.Mesh(g, mt); m.position.z = z; sc.add(m); }
       gl.setRenderTarget(rt); gl.render(sc, c); gl.setRenderTarget(null); o.u.pd.value = rt.depthTexture;
+      // 每個底圖像素離「前面有東西擋著的邊」多遠（r：這裡是後面那層，g：這裡是前面那層；0 貼著邊，1 夠遠）；靠近邊的地方慢慢換回烘焙貼圖，前景的顏色才不會印在後面的東西上
+      const eg = o.eg ||= new T.WebGLRenderTarget(2048, 1280, { format: T.RGFormat, depthBuffer: false }), q = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ depthTest: false, uniforms: { d: { value: rt.depthTexture }, nf: o.u.nf }, vertexShader: `varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}`,
+        fragmentShader: `uniform sampler2D d;uniform vec2 nf;varying vec2 u;void main(){float z=texture2D(d,u).r,D=nf.x*nf.y/(nf.y-z*(nf.y-nf.x)),k=nf.x*nf.y/((nf.y-nf.x)*D),th=${name === 'home' ? '.0025' : '.010'}*k,far=${name === 'home' ? '.02*k' : '9.'};vec2 m=vec2(1.);
+          for(int i=0;i<12;i++)for(int j=1;j<=10;j++){float a=float(i)*.5236+float(j)*.21,r=float(j);vec2 o=vec2(cos(a),sin(a))*r/vec2(2048.,1280.);float a1=texture2D(d,u+o).r,a2=texture2D(d,u-o).r,v=2.*z-a1-a2;if(v>th)m.x=min(m.x,(r-.5)/10.);if(max(a1,a2)-z>far&&v<-far)m.y=min(m.y,(r-.5)/10.);}
+          gl_FragColor=vec4(m,0.,1.);}` })); q.frustumCulled = false; const qs = new T.Scene(); qs.add(q); gl.setRenderTarget(eg); gl.render(qs, c); gl.setRenderTarget(null); q.material.dispose(); o.u.pe.value = eg.texture;
     };
     const load = async () => { const t = await tex('proj' + (name === 'home' ? '' : '_' + name) + (small ? '-s' : '') + '.webp'); if (small) o.u.pr.value.set(e.crop, 0, .65, 1); o.u.pj.value = t; depth(); gl.initTexture(t); o.u.pk.to = 1; wake(); };
     o.day = () => o.d ||= load().catch(() => {}); o.again = () => { if (o.u.pk.to) depth(); }; o.solid = []; return o;
@@ -91,9 +96,8 @@ async function start() {
         vec4 q=modelMatrix*vec4(p,1.);P=q.xyz;N=normalize(mat3(modelMatrix)*oct(aN));gl_Position=projectionMatrix*viewMatrix*q;}`,
       fragmentShader: `uniform sampler2D map,view;uniform float gloss,haze,t;varying vec2 u;varying vec3 P,N;varying float g;${NOISE}
         #ifdef PROJ
-        uniform sampler2D pd,pj;uniform vec2 nf;uniform float pk;uniform vec4 pr;uniform vec3 pc;varying vec4 pq;varying float pf;
-        float clr(vec2 q){float d=nf.x*nf.y/(nf.y-texture2D(pd,q).r*(nf.y-nf.x));return step(pq.w*.86,d);}
-        float seen(vec2 q){float d=nf.x*nf.y/(nf.y-texture2D(pd,q).r*(nf.y-nf.x));return step(pq.w,d+(.0040*pq.w+.003)/max(abs(pf),.06));}
+        uniform sampler2D pd,pj,pe;uniform vec2 nf;uniform float pk;uniform vec4 pr;uniform vec3 pc;varying vec4 pq;varying float pf;
+        float seen(vec2 q){float d=nf.x*nf.y/(nf.y-texture2D(pd,q).r*(nf.y-nf.x));return step(pq.w,d+(${o.proj === EYE.home ? '.0011*pq.w+.0004' : '.0040*pq.w+.003'})/max(abs(pf),.06));}
         #endif
         void main(){vec3 c=texture2D(map,u).rgb;
         #ifdef CUT
@@ -103,10 +107,11 @@ async function start() {
         c*=.80+.27*vn(P*vec3(19.,26.,19.))+.17*vn(P.zxy*47.);   // 羊毛氈的毛流，轉到側面時才不會太平滑
         #endif
         #ifdef PROJ
-        if(pk>0.){vec2 q=pq.xy/pq.w*.5+.5,e=smoothstep(vec2(0.),vec2(.06,.18),q)*smoothstep(vec2(1.),vec2(.95),q),s=(q-pr.xy)/pr.zw;float x=.0014,y=.0022;
+        // 底圖一定要在 if 外面先讀好：iPhone 在分支的交界會取到最小的縮圖，畫出一圈虛線
+        {vec2 q=pq.xy/pq.w*.5+.5,e=smoothstep(vec2(0.),vec2(.06,.18),q)*smoothstep(vec2(1.),vec2(.95),q),s=(q-pr.xy)/pr.zw;vec3 pl=texture2D(pj,s).rgb;float x=${o.proj === EYE.home ? '.0006,y=.0009' : '.0014,y=.0022'};
           float w=e.x*e.y*smoothstep(0.,.03,s.x)*smoothstep(1.,.97,s.x)*smoothstep(.03,.10,abs(pf))*seen(q)*(seen(q+vec2(x,y))+seen(q+vec2(-x,y))+seen(q+vec2(x,-y))+seen(q-vec2(x,y)))*.25;w=smoothstep(.55,1.,w);
-          if(w>0.&&pq.w>18.){float aw=smoothstep(.4,1.6,distance(cameraPosition,pc));if(aw>0.)w*=1.-aw*(1.-clr(q+vec2(.004,.006))*clr(q+vec2(-.004,.006))*clr(q+vec2(.004,-.006))*clr(q-vec2(.004,.006))*clr(q+vec2(0.,.003))*clr(q-vec2(0.,.003))*clr(q+vec2(0.,.009))*clr(q-vec2(0.,.009)));}   // 遠山：前景的邊緣不要印在山上，只有離開主鏡位才需要
-          if(w>0.)c=mix(c,texture2D(pj,s).rgb,w*pk);}
+          float aw=smoothstep(.15,1.1,distance(cameraPosition,pc)),nv=abs(dot(normalize(N),normalize(cameraPosition-P)));vec2 ed=texture2D(pe,q).rg;w*=mix(smoothstep(.10,.24,ed.x),smoothstep(.12,.95,ed.x)*smoothstep(.05,.25,ed.y)*smoothstep(${o.proj === EYE.home ? '.35,.65' : '.2,.5'},abs(pf)/max(nv,.05)),aw);   // 離開主鏡位後：底圖看得很斜、現在卻看得正的面，貼上去會拉成條紋，改用烘焙貼圖
+          if(w>0.)c=mix(c,pl,w*pk);}
         #endif
         vec3 V=normalize(cameraPosition-P),M=normalize(N);if(dot(M,V)<0.)M=-M;float F=1.-max(0.,dot(M,V));
         #ifdef SEA
@@ -191,7 +196,7 @@ async function start() {
       else c=texture2D(map,u).rgb;
       vec3 n=normalize(N),V=normalize(cameraPosition-P);float lum=dot(c,vec3(.3,.59,.11)),dark=smoothstep(.42,.25,lum),fur=dark*(1.-iris),far=smoothstep(.0016,.0045,max(fwidth(u.x),fwidth(u.y))),hair=d.r-.5;
       vec3 L=normalize(vec3(-.55,.50,.62));
-      float hl=dot(n,L)*.5+.5+hair*mix(.08*(1.-isHead),.30,dark)*(1.-far),w=fwidth(dot(n,L)*.5+.5)*.8+.008,th=.40,lit=smoothstep(th-w,th+w,hl),lit2=smoothstep(th-.17-w,th-.17+w,hl),band=(smoothstep(th-w-.07,th-w,hl)-lit*1.)*(1.-tuft);
+      float hl=dot(n,L)*.5+.5+hair*mix(.016*(1.-isHead),.30,dark)*(1.-far),w=fwidth(dot(n,L)*.5+.5)*.8+.008,th=.40,lit=smoothstep(th-w,th+w,hl),lit2=smoothstep(th-.17-w,th-.17+w,hl),band=(smoothstep(th-w-.07,th-w,hl)-lit*1.)*(1.-tuft);
       if(tuft>.5)lit=lit2=1.;lit*=1.-smoothstep(.38,.62,d.g+hair*.7*dark)*(tuft>.5?0.:1.);
       vec3 sh=mix(vec3(.87,.71,.60),vec3(.72,.69,.82),dark);
       vec3 hi=mix(vec3(1.05,1.01,.94),vec3(1.04,1.02,1.01),dark);
@@ -587,7 +592,7 @@ async function start() {
   const pickM = pass({ ...lensU, px: { value: new T.Vector2() }, near: { value: 0 } }, `${COC}uniform vec2 px;uniform float near;void main(){vec4 o=vec4(0.);for(int i=0;i<4;i++){vec2 p=u+px*(vec2(i<2?-1.:1.,(i==0||i==2)?-1.:1.));vec2 c=coc(p);float w=near>.5?c.y:c.x;o+=vec4(texture2D(a,p).rgb*w,w)*.25;}gl_FragColor=o;}`);
   const blurM = pass({ a: { value: null }, d: { value: new T.Vector2() } }, `uniform sampler2D a;uniform vec2 d;varying vec2 u;void main(){vec4 c=texture2D(a,u);float w=1.;for(int i=1;i<6;i++){float x=float(i),k=exp(-x*x*.09);c+=(texture2D(a,u+d*x)+texture2D(a,u-d*x))*k;w+=2.*k;}gl_FragColor=c/w;}`);
   const lensM = pass({ ...lensU, bf: { value: null }, bn: { value: null }, asp: veil.asp }, `${COC}uniform sampler2D bf,bn;uniform float asp;
-    void main(){vec2 c=coc(u);vec3 o=texture2D(a,u).rgb;vec4 l=texture2D(bf,u),n=texture2D(bn,u);if(l.a>.004)o=mix(o,l.rgb/l.a,smoothstep(0.,.55,c.x));if(n.a>.004)o=mix(o,n.rgb/n.a,clamp(max(smoothstep(0.,.55,c.y),n.a*1.5),0.,1.));
+    void main(){vec2 c=coc(u),e=1./vec2(textureSize(a,0));vec3 o=texture2D(a,u).rgb,s1=texture2D(a,u+vec2(e.x,0.)).rgb,s2=texture2D(a,u-vec2(e.x,0.)).rgb,s3=texture2D(a,u+vec2(0.,e.y)).rgb,s4=texture2D(a,u-vec2(0.,e.y)).rgb,lo=min(o,min(min(s1,s2),min(s3,s4))),hi=max(o,max(max(s1,s2),max(s3,s4)));vec3 am=sqrt(clamp(min(lo,1.-hi)/max(hi,.001),0.,1.));float k=-.16*am.g;o=clamp((o+(s1+s2+s3+s4)*k)/(1.+4.*k),0.,1.);vec4 l=texture2D(bf,u),n=texture2D(bn,u);if(l.a>.004)o=mix(o,l.rgb/l.a,smoothstep(0.,.55,c.x));if(n.a>.004)o=mix(o,n.rgb/n.a,clamp(max(smoothstep(0.,.55,c.y),n.a*1.5),0.,1.));
     vec2 p=(u-.5)*vec2(min(asp,1.25),1.);o*=1.-.16*smoothstep(.36,.90,length(p));gl_FragColor=vec4(o,1.);}`);
   function lensSize() {
     if (!state.lens) { rtA?.dispose(); rtA?.depthTexture.dispose(); for (const t of soft) t.dispose(); rtA = null; soft = []; return; }
