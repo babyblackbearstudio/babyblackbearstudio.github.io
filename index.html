@@ -19,13 +19,13 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/png" href="c/icon.0a3b8661b6.png">
 <link rel="apple-touch-icon" href="c/icon.0a3b8661b6.png">
-<link rel="preload" href="c/title.344861d43d.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="r/215c7c48/style.css">
-<link rel="modulepreload" href="r/215c7c48/room.js">
+<link rel="preload" href="c/title.1749b70855.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="r/900a62ea/style.css">
+<link rel="modulepreload" href="r/900a62ea/room.js">
 <link rel="modulepreload" href="c/lib-80e4684912/three.js">
 <link rel="modulepreload" href="c/lib-80e4684912/meshopt_decoder.js">
-<script src="r/215c7c48/assets.js"></script>
-<script src="r/215c7c48/preload.js"></script>
+<script src="r/900a62ea/assets.js"></script>
+<script src="r/900a62ea/preload.js"></script>
 </head>
 <body>
 <div class="load" id="load">
@@ -40,13 +40,13 @@
   <p class="now"><span class="a">正在點亮書房</span><span class="b">網路有點慢，再等一下</span> <b>0%</b></p>
 </div>
 <header class="top">
-  <a class="mark" href="#home" data-go="home">Baby Black Bear STUDIO</a>
-  <nav aria-label="主選單"><a href="#games" data-go="games">遊戲世界</a><a href="#tools" data-go="tools">工具櫃</a><a href="#studio">工作室介紹</a></nav>
+  <a class="mark" href="#home" data-go="home">Baby Black Bear <span>STUDIO</span></a>
+  <nav aria-label="主選單"><a href="#games" data-go="games">遊戲世界</a><a href="#tools" data-go="tools">工具櫃</a><a href="#notes" data-go="notes">打字機</a><a href="#studio">工作室介紹</a></nav>
 </header>
 
 <main>
 <section class="hero" id="home" data-zone="home">
-  <picture class="poster" data-for="home"><source media="(min-aspect-ratio:1/1)" srcset="c/poster-wide.d59d9fe98f.webp"><img src="c/poster-tall.b3b363c3ad.webp" alt="黃昏的書房裡，貝比熊裹著橘白條紋毯子坐在木書桌後，看著玻璃罩裡的小村子。"></picture>
+  <picture class="poster" data-for="home"><source media="(min-aspect-ratio:1/1)" srcset="c/poster-wide.72167b161d.webp"><img src="c/poster-tall.d1d4c7aabc.webp" alt="黃昏的書房裡，貝比熊裹著橘白條紋毯子坐在木書桌後，看著玻璃罩裡的小村子。"></picture>
   <canvas id="room" aria-hidden="true"></canvas>
   <div class="veil" aria-hidden="true"></div>
 
@@ -68,6 +68,7 @@
   <div class="pins" id="pins">
     <button type="button" class="pin" data-go="games" id="pin-games">進入遊戲世界</button>
     <button type="button" class="pin" data-go="tools" id="pin-tools">打開工具櫃</button>
+    <button type="button" class="pin" data-go="notes" id="pin-notes">看看新文章</button>
   </div>
 
   <div class="pins spots" id="spots"></div>
@@ -82,6 +83,11 @@
   <div class="zone" id="zone-tools" hidden>
     <div class="zone-head"><h2 tabindex="-1">工具櫃</h2><button type="button" class="back" data-go="home">回到書房</button><p>貝比熊也有日常生活。為了工作、為了興趣，打造了這些。</p></div>
     <ul class="list" id="list-tools"></ul>
+  </div>
+  <div class="zone" id="zone-notes" hidden>
+    <div class="zone-head"><h2 tabindex="-1">打字機</h2><button type="button" class="back" data-go="home">回到書房</button><p>睡不著的時候，貝比熊就坐下來敲幾行。</p></div>
+    <div class="cats" id="cats" role="group" aria-label="文章分類"></div>
+    <ul class="list" id="list-notes"></ul>
   </div>
 </section>
 
@@ -102,8 +108,8 @@
   <footer>© 2026 BabyBlackBear STUDIO</footer>
 </section>
 </main>
-<script src="r/215c7c48/data.js"></script>
-<script src="r/215c7c48/site.js"></script>
-<script type="module" src="r/215c7c48/room.js"></script>
+<script src="r/900a62ea/data.js"></script>
+<script src="r/900a62ea/site.js"></script>
+<script type="module" src="r/900a62ea/room.js"></script>
 </body>
 </html>

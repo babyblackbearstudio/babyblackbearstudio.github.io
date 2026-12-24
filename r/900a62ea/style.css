@@ -1,8 +1,8 @@
 @font-face{font-family:"Josefin Sans";font-weight:600;font-display:swap;src:url(../../c/josefin.27b1196df5.woff2) format("woff2")}
-@font-face{font-family:"Bear Title";font-weight:400 700;font-display:swap;src:url(../../c/title.344861d43d.woff2) format("woff2")}
-@font-face{font-family:"Bear Kai";font-weight:700;font-display:swap;src:url(../../c/kai.915219031c.woff2) format("woff2")}
-@font-face{font-family:"Bear Sans";font-weight:400;font-display:swap;src:url(../../c/sans-400.e26eba6c83.woff2) format("woff2")}
-@font-face{font-family:"Bear Sans";font-weight:700;font-display:swap;src:url(../../c/sans-700.d1cbad3b0b.woff2) format("woff2")}
+@font-face{font-family:"Bear Title";font-weight:400 700;font-display:swap;src:url(../../c/title.1749b70855.woff2) format("woff2")}
+@font-face{font-family:"Bear Kai";font-weight:700;font-display:swap;src:url(../../c/kai.a7774e2417.woff2) format("woff2")}
+@font-face{font-family:"Bear Sans";font-weight:400;font-display:swap;src:url(../../c/sans-400.f4fa3c5f8e.woff2) format("woff2")}
+@font-face{font-family:"Bear Sans";font-weight:700;font-display:swap;src:url(../../c/sans-700.612ca17cad.woff2) format("woff2")}
 :root{color-scheme:light;--jade:#4c6d60;--deep:#2c443b;--paper:#f7ecd6;--ink:#35251c;--soft:#6a5445;--orange:#e07a22;--wood:#a87a54;
   --glass:#fbf1dcad;--blur:blur(5px) saturate(1.15);
   --title:"Josefin Sans","Bear Title","PingFang TC","Microsoft JhengHei",sans-serif;--kai:"Bear Kai","LXGW WenKai TC","Kaiti TC","BiauKai",serif;--g:max(20px,5vw)}
@@ -277,3 +277,25 @@ html:not(.loading) .load{opacity:0;visibility:hidden;transition:opacity .7s,visi
 .load .now{font-size:15px}.load .now b{display:inline-block;min-width:2.8em;text-align:left;font-variant-numeric:tabular-nums}
 .load .b,.load.slow .a{display:none}.load.slow .b{display:inline}
 @media(max-height:520px){.load svg{display:none}}
+
+/* 打字機：文章目錄。面板只佔半邊，讓打字機露出來 */
+.cats{display:flex;gap:8px;padding:10px 16px 2px}
+.cats button{min-height:44px;padding:0 16px;border-radius:22px;border:1.5px solid #35251c59;background:none;color:inherit;font:400 15px/1 "Bear Sans","PingFang TC",sans-serif;cursor:pointer}
+.cats button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff6e2}
+#list-notes{padding-top:4px}
+.note+.note{border-top:1px solid #35251c2e}
+.note a{display:grid;grid-template-columns:1fr auto;gap:3px 14px;grid-template-rows:auto 1fr;padding:12px 0;color:inherit;text-decoration:none}
+.note a>*{grid-column:1}
+.note .meta{display:flex;gap:10px;font-size:13px;line-height:1.5;color:var(--soft)}
+.note .meta b{color:#8a3f08}
+.note h3{font:700 20px/1.35 var(--title);text-wrap:balance}
+.note img{grid-column:2;grid-row:1/3;width:92px;height:92px;object-fit:cover;border-radius:10px;align-self:center}
+.note a:hover h3{text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:5px}
+#zone-notes{height:58%}
+.top .mark span{margin-left:.3em}
+@media(max-width:460px){.top .mark{flex-direction:column;align-items:flex-start;justify-content:center;line-height:1.25;font-size:13px}.top .mark span{margin:0;font-size:11px;letter-spacing:.14em}}
+@media(min-width:900px) and (min-aspect-ratio:11/10){
+  #zone-notes{top:76px;bottom:24px;width:min(44vw,600px);height:auto}
+  .cats{padding:12px 20px 4px}#list-notes{padding:4px 20px 20px}.note a{padding:18px 0}.note h3{font-size:23px}.note img{width:132px;height:100px}
+}
+@media(max-height:520px) and (min-aspect-ratio:11/10){#zone-notes{top:48px;bottom:10px;width:46vw}.cats{padding:6px 14px 0}#list-notes{padding:0 14px 10px}}
