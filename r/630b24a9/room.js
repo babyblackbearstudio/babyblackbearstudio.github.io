@@ -19,6 +19,7 @@ const TAN30 = Math.tan(15 * Math.PI / 180);
 const VIEWS = {
   home:  { at: [-.03, .31, -.10], dir: [0, .15, 1], box: [1.16, 1.26], wide: [1.95, 1.44], turn: .34, lean: .08, roam: { box: [1.75, 1.7], wide: [2.7, 1.95], turn: .62, lean: .06, sway: .42 } },
   games: { at: [.1, 2.6, -4], dir: [0, .06, 13.2], dist: 13.2, box: [10.4, 5.4], wide: [11, 7.6], over: [14, 3.5], turn: .30, sway: .22, tilt: [-.06, .65, 1.1], low: 1.7 },
+  notes: { at: [.35, .215, .08], dir: [-.10, .46, 1], wdir: [-.10, .76, 1], box: [.50, .44], wide: [.66, .50], turn: .26, sway: .13, roam: { box: [.62, .58], wide: [.95, .66], turn: .40, sway: .2 } },   // 打字機：同一間書房的特寫，不另外搭場景
   tools: { at: [.1, 1.55, -2.6], dir: [0, 1.9, 11.2], dist: 11.4, box: [8.6, 4.6], wide: [9.6, 6.6], over: [11.5, 3.3], turn: .22 },
 };
 /* 進出時，書房鏡頭鑽進去的位置 */
@@ -26,6 +27,8 @@ const DIVE = {
   games: { at: V3(-.33, .27, .13), dir: V3(0, .12, 1).normalize(), d: .16 },
   tools: { at: V3(0, -.27, .62), dir: V3(0, 1, .30).normalize(), d: .12 },
 };
+/* 打字機的位置與轉角，和 build/typewriter.py 的 TWP 一致 */
+const TYPE = { x: .35, z: .115, a: -.16 };
 const DOME = { x: -.33, z: .13, r: .243, h: .44 };
 let gl;
 try { gl = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'default' }); }
@@ -250,16 +253,17 @@ async function start() {
         a*=.72+.5*vn(P*vec3(3.,3.,3.)/max(1.,v.z*4.)+vec3(t*.05,-t*.03,t*.04));gl_FragColor=vec4(col*a*v.w*air,1.);}`,
     })); m.frustumCulled = false; m.renderOrder = 6; scene.add(m); airy.push(m); return m;
   };
+  const redo = [];
   const state = { air: 1, gloss: 1, wind: 1, lens: 1, ink: .10 };   // ink：場景描線比例 0–1
-  const INK = { win: .0042, desk: .0032, dome: .0012, drawer: .0032, cloud: .0012, near: .010, train: .010, boat: .008, items: .016, box: .012 };
-  const parts = ['wall', 'win', 'desk', 'dome', 'drawer', 'cloud'];
+  const INK = { win: .0042, desk: .0032, dome: .0012, drawer: .0032, type: .0014, cloud: .0012, near: .010, train: .010, boat: .008, items: .016, box: .012 };
+  const parts = ['wall', 'win', 'desk', 'dome', 'drawer', 'cloud', 'type'];
   const [{ GEO }, { TOON }, view, blinkT, toonT, detT, ...maps] = await Promise.all([
     window.PRELOAD.module('geo.js'), window.PRELOAD.module('geo-bear.js'), tex('view.webp'), tex('blink.webp'), tex('toon.webp'), tex('toon-d.webp'), ...parts.map(p => tex(`bake-${p}.webp`)),
     document.fonts.load('700 60px "Bear Kai"', words.plate + words.tag + words.stand).catch(() => {})]);
   U.view.value = view;
   const M = {};
   const home = { scene: new T.Scene(), clear: '#4c6d60' };
-  parts.forEach((p, i) => { M[p] = new T.Mesh(unpack(GEO[p]), baked(maps[i], { proj: p !== 'cloud' && EYE.home, rest: p === 'drawer' ? -.285 : 0, sway: p === 'win' ? .035 : p === 'desk' ? .012 : 0 })); M[p].userData.key = 'bake-' + p; home.scene.add(M[p]); if (INK[p]) inked(M[p], INK[p], { sway: p === 'win' ? .035 : p === 'desk' ? .012 : 0 }); });
+  parts.forEach((p, i) => { M[p] = new T.Mesh(unpack(GEO[p]), baked(maps[i], { proj: p !== 'cloud' && p !== 'type' && EYE.home, rest: p === 'drawer' ? -.285 : 0, sway: p === 'win' ? .035 : p === 'desk' ? .012 : 0 })); M[p].userData.key = 'bake-' + p; home.scene.add(M[p]); if (INK[p]) inked(M[p], INK[p], { sway: p === 'win' ? .035 : p === 'desk' ? .012 : 0 }); });
 
   EYE.home.solid = parts.filter(p => p !== 'cloud').map(p => [M[p].geometry, p === 'drawer' ? -.285 : 0]);
   const out = new T.Mesh(new T.PlaneGeometry(4.6, 2.875), new T.ShaderMaterial({ uniforms: { ...U, map: { value: view } }, vertexShader: `varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
@@ -290,18 +294,39 @@ async function start() {
   const steam = new T.Mesh(new T.PlaneGeometry(.085, .2), new T.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: U, vertexShader: `varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader: `uniform float t;varying vec2 u;float w(float o){float x=.5+.16*sin(u.y*7.-t*1.1+o)*u.y+.07*sin(u.y*15.-t*1.7+o*2.);return smoothstep(.13*(.4+u.y),.0,abs(u.x-x));}
       void main(){float a=(w(0.)+.6*w(2.4))*smoothstep(0.,.18,u.y)*smoothstep(1.,.35,u.y);gl_FragColor=vec4(1.,.96,.88,a*.26);}` }));
-  steam.position.set(.30, .185, .13); steam.renderOrder = 3; home.scene.add(steam);
+  steam.position.set(.075, .185, -.005); steam.renderOrder = 3; home.scene.add(steam);
   glow(home.scene, -.191, .155, .225, .045, '#ffd58a', .5);   // 玻璃罩裡的燈塔；罩裡的小島是靜止的模型，什麼都不動
   glow(home.scene, .715, .465, -.03, .34, '#ffb45e', .34);
   const airGlow = [glow(home.scene, -.55, .72, -1.2, 1.9, '#ffd9a6', .12), glow(home.scene, .35, .75, -1.2, 1.4, '#ffe6c0', .06)];
   beams(home.scene, [[-1.55, 1.42, .55, .085, .30], [-1.22, 1.45, .50, .10, .36], [-.86, 1.47, .46, .085, .28], [-.42, 1.50, .40, .07, .18]], [.62, -.46, -.72], 2.6, '#ffd6a0');
   dust(home.scene, 70, [-1.4, .05, -.9], [1.0, 1.2, .55], .012, .9);
-  home.step = () => {};
+  /* 打字機上的紙：平常露出最新一篇的標題；推近之後紙往上捲，把標題重新一個字一個字打出來 */
+  const desk = new T.Group(); desk.position.set(TYPE.x, 0, TYPE.z); desk.rotation.y = TYPE.a; home.scene.add(desk);
+  const name = label(words.typePlate, .092, .0192, '#f1dcab', '#4a2a12', 76); name.position.set(0, .0258, .1552); name.rotation.x = -.03; desk.add(name);
+  const sheet = (() => {
+    const N = window.SITE.notes?.[0], c = document.createElement('canvas'), g = c.getContext('2d'), w = .206, h = .27, S = 860 / w; c.width = 860; c.height = Math.round(h * S);
+    const map = new T.CanvasTexture(c); map.anisotropy = 4; const geo = new T.PlaneGeometry(w, h, 1, 14), q = geo.attributes.position;
+    for (let i = 0; i < q.count; i++) { const v = q.getY(i) / h + .5; q.setY(i, v * h); q.setZ(i, -.055 * v * v); }     // 上緣往後彎
+    const m = new T.Mesh(geo, new T.ShaderMaterial({ side: T.DoubleSide, uniforms: { map: { value: map } }, vertexShader: `varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`, fragmentShader: `uniform sampler2D map;varying vec2 u;void main(){vec3 c=texture2D(map,u).rgb;c*=mix(vec3(.80,.70,.58),vec3(1.),smoothstep(.0,.75,u.y));gl_FragColor=vec4(gl_FrontFacing?c:c*.86,1.);}` }));
+    m.position.set(0, .05, -.112); desk.add(m);
+    const lines = (t, size, max) => { g.font = `${size}px "Bear Title",sans-serif`; const out = []; let l = ''; for (const ch of t) { if (g.measureText(l + ch).width > max && !/[，。、！？」》）]/.test(ch)) { out.push(l); l = ''; } l += ch; } return l ? [...out, l] : out; };
+    let n = -1, k = 0;
+    const paint = i => {   // i：標題打出幾個字
+      if (i === n) return; n = i; g.fillStyle = '#fbf3de'; g.fillRect(0, 0, c.width, c.height); if (!N) { map.needsUpdate = true; return; }
+      g.fillStyle = '#a9530f'; g.font = '44px "Bear Title",sans-serif'; g.fillText(N.cat, 80, 112); g.textAlign = 'right'; g.fillText(N.date.replaceAll('-', '.'), 780, 112); g.textAlign = 'left';
+      const one = lines(N.title, 92, 700), wide = one.length > 1 ? Math.min(700, g.measureText(N.title).width / one.length + 70) : 700; let y = 240, left = i;   // 多行時盡量等長，不留孤字
+      g.fillStyle = '#35251c'; for (const l of lines(N.title, 92, wide)) { if (left <= 0) break; g.fillText(l.slice(0, left), 80, y); left -= l.length; y += 122; }
+      map.needsUpdate = true;
+    };
+    document.fonts.load('92px "Bear Title"', N?.title || '字').catch(() => {}).then(() => { n = -1; paint(999); });
+    redo.push(() => { map.needsUpdate = true; });
+    return dt => { const on = active === 'notes'; k = on ? Math.min(9, k + dt) : Math.max(0, k - dt * 5); m.position.y = .05 + .045 * ss(.4, 1.6, k); if (N) paint(!on || calm.matches ? 999 : k < .35 ? 999 : Math.floor(Math.max(0, k - .9) * 9)); };
+  })();
+  home.step = dt => sheet(dt);
 
   /* ---------- 遊戲區、工具區：開場時由 warm() 全部搭好 ---------- */
   const skyDome = (frag, r = 70) => { const m = new T.Mesh(new T.SphereGeometry(r, 48, 32), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, uniforms: U, vertexShader: `varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`, fragmentShader: `uniform float t,air;varying vec3 d;${NOISE}void main(){vec3 n=normalize(d);vec3 c;${frag}gl_FragColor=vec4(c,1.);}` })); m.renderOrder = -10; return m; };
   // 不會變的天空先畫成一張環景圖，之後每格只要貼圖，不必重算水彩紋
-  const redo = [];
   const paperSky = frag => {
     const rt = new T.WebGLRenderTarget(1536, 768, { depthBuffer: false, wrapS: T.RepeatWrapping }), sc = new T.Scene(); sc.add(new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ depthTest: false, vertexShader: `varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}`, fragmentShader: `varying vec2 u;${NOISE}void main(){float a=(u.x-.5)*6.2831853,b=(u.y-.5)*3.1415927;vec3 n=vec3(sin(a)*cos(b),sin(b),-cos(a)*cos(b)),c;${frag}gl_FragColor=vec4(c,1.);}` })));
     const paint = () => { gl.setRenderTarget(rt); gl.render(sc, flatCam); gl.setRenderTarget(null); }; paint(); redo.push(paint);
@@ -352,7 +377,7 @@ async function start() {
     });
     return t => { for (const [o, k, p, f] of list) { o.rotation.z = k * U.wind.value * Math.sin(t * f + p); } };
   }
-  const Z = { home }, loading = {};
+  const Z = { home, notes: home }, loading = { notes: Promise.resolve(home) }, inRoom = n => n === 'home' || n === 'notes';   // 打字機和書房是同一個場景
   const need = name => loading[name] ||= BUILD[name]().then(async z => { Z[name] = z; EYE[name].day(); z.step(0); gl.compile(z.scene, cam); return z; });
 
   /* ---------- 鏡頭 ---------- */
@@ -373,7 +398,7 @@ async function start() {
   }
   function goal(name) {
     const v = roam ? { ...VIEWS[name], ...VIEWS[name].roam } : VIEWS[name], [x0, y0, x1, y1] = freeRect(name), [bw, bh] = !sideways() ? v.box : v.over && !roam && broad(box($('zone-' + name))) ? v.over : v.wide;
-    const ppu = Math.min((x1 - x0) / bw, Math.max(120, y1 - y0) / bh), dir = V3(...v.dir).normalize();
+    const ppu = Math.min((x1 - x0) / bw, Math.max(120, y1 - y0) / bh), dir = V3(...(sideways() && v.wdir || v.dir)).normalize();
     const at = V3(...v.at); if (v.low && !roam && !sideways()) at.y = v.low;   // 手機有清單時，畫面往下移，多露一點水面
     return { at, dir, d: v.dist ?? H / (2 * ppu * TAN30), tan: v.dist ? H / (2 * ppu * v.dist) : TAN30, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 };
   }
@@ -394,13 +419,13 @@ async function start() {
   function free(v, now) {
     if (v === roam) return; roam = v; hush(); unzoom(now); level(); hero.classList.toggle('roam', v); document.documentElement.classList.toggle('roaming', v); for (const o of spots) { o.el.disabled = !v; o.el.setAttribute('aria-hidden', !v); } if (v) scrollTo({ top: 0, behavior: 'instant' });
     const b = $('roam'); b.title = v ? words.show : words.roam; b.setAttribute('aria-label', b.title); zoomLimit();
-    if (tr) { if (tr.phase === 'in') tr.b = goal(active); } else if (now || calm.matches) set(goal(active)); else pan = { a: copy(cur), b: goal(active), t: 0 }; wake();
+    if (tr) { if (tr.phase === 'in') tr.b = goal(active); } else if (now || calm.matches) set(goal(active)); else { pan?.done?.(); pan = { a: copy(cur), b: goal(active), t: 0 }; } wake();
   }
   const dive = name => ({ ...DIVE[name], cx: W / 2, cy: H / 2, tan: TAN30 });
   const arrive = (name, g) => { const s = copy(g); if (name === 'games') { s.at.y += 2.6; s.dir.y += .22; s.dir.normalize(); s.tan *= 1.35; } else { s.at.y += .4; s.dir.set(0, 1, .55).normalize(); s.d *= .9; s.tan *= 1.2; } return s; };
 
   /* ---------- 縮放：放大的是取景框，不是把鏡頭推進去，所以不會穿過物件，也看不到布景邊緣 ---------- */
-  const ZOOM = { home: [1, 3], games: [.8, 3], tools: [.85, 2.8] };
+  const ZOOM = { home: [1, 3], notes: [1, 2.4], games: [.8, 3], tools: [.85, 2.8] };
   const zoom = { z: 1, to: 1, x: 0, y: 0, tx: 0, ty: 0 };   // x,y：取景中心離原本中心多遠（未縮放的畫面像素）
   function zoomLimit() {
     const [x0, y0, x1, y1] = freeRect(active), k = Math.max(0, 1 - 1 / zoom.to), w = (x1 - x0) / 2 * k, h = (y1 - y0) / 2 * k;
@@ -427,17 +452,22 @@ async function start() {
   const ease = e => e < .5 ? 4 * e ** 3 : 1 - ((-2 * e + 2) ** 3) / 2;
   function go(name, instant) {
     if (tr) { tr.done(); tr = null; }
+    if (inRoom(name) && inRoom(active) && name !== active) {   // 書房裡的特寫：鏡頭直接推過去，不蓋轉場
+      hush(); unzoom(); active = name; level(); openT = 0; const b = goal(name); wake();
+      if (calm.matches || instant) { set(b); return Promise.resolve(); }
+      return new Promise(done => { pan = { a: copy(cur), b, t: 0, s: 1.35, done }; });
+    }
     if (name === active) { settle(name); wake(); return Promise.resolve(); }
     hush(); unzoom(); level(); const from = active, via = name === 'home' ? from : name; if (name !== 'home') need(name).catch(() => {});
     return new Promise(done => {
       const quick = calm.matches || instant;
       veil.mode.value = via === 'tools' ? 1 : 0; veil.c.value.set(.5, .5, 0);
       tr = { name, from, done, quick, phase: 'out', t: 0, a: copy(cur), b: null, span: quick ? .2 : from === 'home' ? (via === 'tools' ? 1.55 : 1.35) : .75 };
-      if (from === 'home') { tr.b = dive(name); if (name === 'tools') openT = 1; } else { tr.b = arrive(from, copy(cur)); }
+      if (from === 'home' && DIVE[name]) { tr.b = dive(name); if (name === 'tools') openT = 1; } else { tr.b = arrive(from, copy(cur)); }
       wake();
     });
   }
-  function settle(name) { openT = 0; if (name === 'home') open = 0; set(goal(name)); veil.k.value = 0; }
+  function settle(name) { openT = 0; if (inRoom(name)) open = 0; set(goal(name)); veil.k.value = 0; }
   function runTransition(dt) {
     const q = tr; q.t += dt;
     if (q.phase === 'out') {
@@ -455,13 +485,13 @@ async function start() {
   }
   function swap(q) {
     active = q.name; q.phase = 'in'; q.t = 0; const g = goal(active); q.b = g; q.span = q.quick ? .3 : 1.5;
-    if (active === 'home') { open = q.from === 'tools' ? 1 : 0; openT = 0; q.a = dive(q.from); q.a.d *= 2.6; } else { openT = 0; q.a = arrive(active, g); }
+    if (inRoom(active) && active !== 'home') { open = openT = 0; q.a = arrive(active, g); } else if (active === 'home') { open = q.from === 'tools' ? 1 : 0; openT = 0; q.a = dive(q.from); q.a.d *= 2.6; } else { openT = 0; q.a = arrive(active, g); }
     set(q.quick ? g : q.a); yaw = tilt = 0; unzoom(true);
   }
 
   function resize() {
     if (zoom.to !== 1) unzoom(true); W = hero.clientWidth; H = hero.clientHeight; gl.setPixelRatio(dpr); gl.setSize(W, H, false); veil.asp.value = W / H; lensSize();
-    if (tr) { if (tr.phase === 'in') tr.b = goal(active); } else if (pan) pan.b = goal(active); else set(goal(active)); draw();
+    if (tr) { if (tr.phase === 'in') tr.b = goal(active); } else if (pan) { pan.b = goal(active); } else set(goal(active)); draw();
   }
 
   /* ---------- 手勢：單指／滑鼠拖曳轉視角（放大後改成平移）、雙指或滾輪縮放 ---------- */
@@ -504,7 +534,8 @@ async function start() {
 
   /* ---------- 觀察點：平常只是一個不能點的小亮點，提醒那裡有東西；自由探索時才換成放大鏡，點了有一句小對白，再點換下一句。文字在 data.js 的 spots，位置在這裡 ---------- */
   const SPOT = {
-    home: { window: [.62, .72, -1.3], cup: [.30, .10, .13], paper: [.10, .02, .27] },
+    notes: {},
+    home: { window: [.62, .72, -1.3], cup: [.075, .10, -.005], paper: [.10, .02, .27] },
     games: { light: [3.45, 1.62, -.5], bridge: [-1.57, 1.5, -5.6], boat: [.35, .34, -1.7] },
     tools: { tape: [-2.85, 1.35, -1.2], button: [2.52, .51, -2.1], ruler: [2.81, 3.07, -6.7] },
   };
@@ -556,6 +587,7 @@ async function start() {
   }
 
   const ray = new T.Raycaster(), hits = [
+    [new T.Box3(V3(.17, 0, -.05), V3(.53, .32, .28)), 'notes'],
     [new T.Box3(V3(-.6, 0, -.14), V3(-.06, .5, .41)), 'games'], [new T.Box3(V3(-.64, -.33, .3), V3(.64, -.06, .5)), 'tools'], [new T.Box3(V3(-.28, .22, -1), V3(.38, .92, -.40)), 'bear']];
   canvas.addEventListener('pointerup', e => {
     if (down && !down.moved && talk) hush();
@@ -569,15 +601,14 @@ async function start() {
   canvas.addEventListener('pointercancel', () => { down = null; });
   for (const n of ['pointerup', 'pointercancel']) hero.addEventListener(n, lift);
 
-  const PIN = { games: [-.33, .55, .13], tools: [.0, -.085, .47] }, pv = V3();
+  const PIN = { games: [-.33, .55, .13], tools: [.0, -.085, .47], notes: [.36, -.006, .32] }, pv = V3();
   const pins = Object.entries(PIN).map(([k, p]) => { const el = $('pin-' + k); return { k, p, el, w: el.offsetWidth }; });
   function placePins() {
     if (active !== 'home') return; const [x0, y0, x1, y1] = freeRect('home');
     for (const q of pins) {
       pv.set(...q.p).project(cam); const px = (pv.x + 1) / 2 * W, py = (1 - pv.y) / 2 * H, off = zoom.z > 1.02 && (px < x0 || px > x1 || py < y0 || py > y1); if (off !== q.off) { q.off = off; q.el.style.visibility = off ? 'hidden' : ''; }
       let x = (pv.x + 1) / 2 * W, y = (1 - pv.y) / 2 * H; const g = q.k === 'games';
-      x = Math.min(Math.max(x, x0 + q.w * (g ? .7 : .5) + 10), x1 - q.w / 2 - 10); y = clamp(y, y0 + 20, y1 - 22);
-      if (!g && y1 - y0 < 300) x = x1 - q.w / 2 - 14;   // 畫面很矮時靠右放，不壓到玻璃罩
+      x = Math.min(Math.max(x, x0 + q.w * (g ? .7 : .5) + 10), x1 - q.w / 2 - 10); y = clamp(y, y0 + 20, y1 - (q.k === 'notes' ? 56 : 22));
       q.el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(${g ? -70 : -50}%,-50%)`;
     }
   }
@@ -601,7 +632,7 @@ async function start() {
     soft = [0, 1, 2].map(() => new T.WebGLRenderTarget(Math.max(1, w >> 2), Math.max(1, h >> 2), { depthBuffer: false })); sharp.value = rtA.texture; depthT.value = rtA.depthTexture;
   }
   // 焦距以場景單位計：far 從哪裡開始糊、到哪裡最糊；near 是焦點前方
-  const LENS = { home: { at: [-.05, .30, -.10], r: [.62, 1.9, .62, 1.5], k: .0125 }, games: { at: [0, 2.0, -3], r: [3.5, 24, 3.6, 11], k: .0058 }, tools: { at: [.15, .4, -2.4], r: [1.7, 7.5, 2.2, 7.5], k: .0095 } };
+  const LENS = { home: { at: [-.05, .30, -.10], r: [.62, 1.9, .62, 1.5], k: .0125 }, notes: { at: [.35, .20, .12], r: [.20, .95, .22, .8], k: .0115 }, games: { at: [0, 2.0, -3], r: [3.5, 24, 3.6, 11], k: .0058 }, tools: { at: [.15, .4, -2.4], r: [1.7, 7.5, 2.2, 7.5], k: .0095 } };
   const fv = V3();
   function lens() {
     const L = LENS[active], full = pass2 => { quad.material = pass2; gl.render(qScene, flatCam); }, [sf, sn, tmp] = soft;
@@ -671,7 +702,7 @@ async function start() {
     last = pose; bear.set(pose);
   }
   function step(dt) {
-    U.t.value += dt; if (tr) { pan = null; runTransition(dt); } else if (cur.d === 3) set(goal(active)); else if (pan) { pan.t = Math.min(1, pan.t + dt / .8); blend(pan.a, pan.b, ss(0, 1, pan.t)); if (pan.t >= 1) pan = null; }
+    U.t.value += dt; if (tr) { pan?.done?.(); pan = null; runTransition(dt); } else if (cur.d === 3 && !pan) set(goal(active)); else if (pan) { pan.t = Math.min(1, pan.t + dt / (pan.s || .8)); blend(pan.a, pan.b, ss(0, 1, pan.t)); if (pan.done && pan.t > .55) { pan.done(); pan.done = null; } if (pan.t >= 1) pan = null; }
     wander(dt); const k = 1 - Math.exp(-dt * 5); yaw += (yawT - yaw) * k; tilt += (tiltT - tilt) * k; open += (openT - open) * (1 - Math.exp(-dt * 4.2));
     const kz = 1 - Math.exp(-dt * 11); zoom.z *= (zoom.to / zoom.z) ** kz; zoom.x += (zoom.tx - zoom.x) * kz; zoom.y += (zoom.ty - zoom.y) * kz;
     for (const k in EYE) { const q = EYE[k].u.pk; if (q.to) q.value = Math.min(1, q.value + dt * 1.6); }
@@ -681,8 +712,8 @@ async function start() {
   }
   function draw() {
     const z = Z[active]; M.drawer.position.z = -.285 * (1 - open);
-    dir.copy(cur.dir).applyAxisAngle(ax, yaw); dir.y += tilt * (active === 'home' ? 1 : .4); dir.normalize();
-    cam.fov = Math.atan(cur.tan) * 360 / Math.PI; cam.aspect = W / H; cam.near = active === 'home' ? .04 : .3; cam.far = active === 'home' ? 30 : 90;
+    dir.copy(cur.dir).applyAxisAngle(ax, yaw); dir.y += tilt * (z === home ? 1 : .4); dir.normalize();
+    cam.fov = Math.atan(cur.tan) * 360 / Math.PI; cam.aspect = W / H; cam.near = z === home ? .04 : .3; cam.far = z === home ? 30 : 90;
     cam.position.copy(cur.at).addScaledVector(dir, cur.d); cam.up.set(0, 1, 0); cam.lookAt(cur.at); const iz = 1 / zoom.z; cam.setViewOffset(W, H, W / 2 + zoom.x - cur.cx * iz, H / 2 + zoom.y - cur.cy * iz, W * iz, H * iz); cam.updateMatrixWorld();
     U.px.value.set(2 / W, 2 / H, H / (2 * cur.tan) * zoom.z); U.ph.value = H * dpr;
     // 貝比熊大致面向鏡頭，換角度看時頭和身體不會前後錯開
@@ -691,7 +722,7 @@ async function start() {
     if (state.lens && rtA) {
       gl.setRenderTarget(rtA); gl.render(z.scene, cam); lens();
     } else { gl.setRenderTarget(null); gl.render(z.scene, cam); }
-    if (active === 'home') { gl.autoClear = false; gl.render(shine, cam); gl.autoClear = true; }
+    if (z === home) { gl.autoClear = false; gl.render(shine, cam); gl.autoClear = true; }
     if (veil.k.value > .001) { gl.autoClear = false; gl.render(vScene, flatCam); gl.autoClear = true; }
     placePins(); placeSpots(); bear.u.inkW.value = zoom.z ** -.35;
   }
@@ -729,7 +760,7 @@ async function start() {
     window.PRELOAD.built((i + 1) / rooms.length); await new Promise(r => setTimeout(r));
   }
   probe.dispose(); await loadFace().catch(() => {}); if (hold) { step(0); draw(); }
-  window.__room = { EYE, GEST, play, poke, speak, DRIFT, drift, gest: () => gest && [gest.n, gest.t], loadFace, set free(v) { free(v, true); }, act: v => { actT = v; act = 1; look.until = 0; }, turn: v => { yaw = yawT = v; drift.at = 1e9; }, tip: v => { tilt = tiltT = v; drift.at = 1e9; }, cam2: () => [yawT, tiltT, yaw], zoom, zoomAt, unzoom, spots, Z, T, bear, step, draw, need, apply, U, cam, stop: () => { halt = true; }, info: () => ({ ...gl.info.render }), tr: () => tr && [tr.phase, tr.t, veil.k.value], snap: async (name, o) => { if (name !== 'home') await need(name); await EYE[name].day(); EYE[name].u.pk.value = 1; tr = null; active = name; if (o) { apply(o, true); } settle(name); yaw = yawT = 0; step(0); draw(); } };
+  window.__room = { EYE, GEST, play, poke, speak, DRIFT, drift, gest: () => gest && [gest.n, gest.t], loadFace, set free(v) { free(v, true); }, act: v => { actT = v; act = 1; look.until = 0; }, turn: v => { yaw = yawT = v; drift.at = 1e9; }, tip: v => { tilt = tiltT = v; drift.at = 1e9; }, cam2: () => [yawT, tiltT, yaw], zoom, zoomAt, unzoom, spots, Z, T, bear, step, draw, need, apply, U, cam, stop: () => { halt = true; }, info: () => ({ ...gl.info.render }), tr: () => tr && [tr.phase, tr.t, veil.k.value], snap: async (name, o) => { if (name !== 'home') await need(name); const e = EYE[name] || EYE.home; await e.day(); e.u.pk.value = 1; tr = null; pan = null; active = name; if (o) { apply(o, true); } settle(name); yaw = yawT = 0; step(0); draw(); } };
 }
 
 /* 模型資料由 build/slim.mjs 壓過，解回原本的排列；沒壓過的（d）也讀得懂 */

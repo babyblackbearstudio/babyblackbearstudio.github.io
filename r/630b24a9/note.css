@@ -1,0 +1,48 @@
+/* 文章頁：一張從打字機捲出來的長紙。不載入 3D，底色不透明 */
+@font-face{font-family:"Josefin Sans";font-weight:600;font-display:swap;src:url(../../c/josefin.27b1196df5.woff2) format("woff2")}
+@font-face{font-family:"Note Title";font-display:swap;src:url(../../c/note-title.4d7a5638e0.woff2) format("woff2")}
+:root{color-scheme:light;--room:#2c443b;--paper:#fbf3de;--ink:#35251c;--soft:#6a5445;--rust:#8a3f08;--pad:max(22px,6vw);--w:760px;
+  --title:"Note Title","PingFang TC","Microsoft JhengHei",sans-serif;--body:"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%;background:var(--room)}
+body{margin:0;color:var(--ink);background:var(--room);font:18px/1.95 var(--body);overflow-x:clip}
+h1,h2,p,figure,blockquote{margin:0}
+img{display:block;max-width:100%;height:auto}
+a{color:inherit;text-underline-offset:5px;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid #e07a22;outline-offset:3px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;max-width:calc(var(--w) + 2*var(--pad));margin:auto;padding:6px max(14px,env(safe-area-inset-left));color:#fff6e2;white-space:nowrap}
+header a{display:inline-flex;align-items:center;min-height:44px;text-decoration:none;font-size:15px}
+header a:hover{text-decoration:underline}
+.mark{font-family:"Josefin Sans",var(--body);font-weight:600;padding-top:3px}
+.sheet{background:var(--paper);max-width:var(--w);margin:auto;padding:clamp(34px,8vw,76px) var(--pad) 84px}
+.meta{display:flex;gap:12px;font-size:15px;line-height:1.5;color:var(--soft)}
+.meta b{color:var(--rust)}
+h1{font:400 clamp(31px,8.4vw,50px)/1.28 var(--title);margin:12px 0 0;text-wrap:balance;-webkit-text-stroke:.35px currentColor}
+.text{margin-top:clamp(28px,6vw,48px)}
+.text>*+*{margin-top:1.35em}
+.text p{text-align:justify;text-justify:inter-ideograph;line-break:strict;hanging-punctuation:allow-end}
+.text h2{font:400 clamp(24px,6vw,30px)/1.4 var(--title);margin-top:2.1em;text-wrap:balance;-webkit-text-stroke:.3px currentColor}
+.text h2+*{margin-top:.7em}
+.text a{color:var(--rust)}
+blockquote{font:400 clamp(21px,5.4vw,26px)/1.7 var(--title);color:var(--rust);padding:.3em 0;text-wrap:balance}
+.text blockquote p{text-align:center}
+figure{margin-inline:calc(var(--pad)*-1)}
+.text>figure,.text>figure+*{margin-top:2em}
+figure img{width:100%}
+figcaption{padding:10px var(--pad) 0;font-size:15px;line-height:1.6;color:var(--soft)}
+.film button,.film iframe{display:flex;width:100%;aspect-ratio:16/9;border:0;background:#1f302a;color:#fff6e2}
+.film button{flex-direction:column;align-items:center;justify-content:center;gap:12px;font:400 15px/1.4 var(--body);cursor:pointer}
+.film svg{width:76px}.film rect{fill:#e07a22;transition:fill .15s}.film path{fill:#fff6e2}
+.film button:hover rect{fill:#f08c34}
+.near{display:grid;gap:0;margin-top:72px;border-top:1px solid #35251c33}
+.near a{display:block;padding:16px 0;border-bottom:1px solid #35251c33;font:400 20px/1.4 var(--title);text-decoration:none}
+.near a:hover{text-decoration:underline}
+.near small{display:block;font:400 14px/1.6 var(--body);color:var(--soft)}
+/* 頁尾：紙的末端還夾在打字機的滾筒裡 */
+.machine{--m:max(150vw,600px);position:relative;overflow:hidden;height:calc(var(--m)*.40);margin-top:calc(var(--m)*-.055);pointer-events:none}
+.machine img{position:absolute;top:0;left:50%;width:var(--m);max-width:none;transform:translateX(-50%)}
+footer{background:#1f332b;display:flex;flex-wrap:wrap;justify-content:center;gap:4px 28px;padding:8px 20px max(24px,env(safe-area-inset-bottom));color:#fff6e2;font-size:16px;text-align:center}
+footer a{display:inline-flex;align-items:center;min-height:44px}
+footer p{flex-basis:100%;font-size:14px;color:#d9d0b8}
+@media(min-width:700px){:root{--pad:72px}.machine{--m:1180px;height:345px}.near{grid-template-columns:1fr 1fr;gap:0 32px}.near a{border:0}.near .old{grid-column:2;text-align:right}.sheet{box-shadow:0 0 60px #14231d80}}
+@media print{html,body{background:none}header,.machine,footer,.near{display:none}}

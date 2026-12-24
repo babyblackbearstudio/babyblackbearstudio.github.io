@@ -42,15 +42,26 @@
   }
   fill('games', S.games); fill('tools', S.tools);
 
+  /* 打字機：文章目錄。每篇是獨立的網頁，由 build/notes.py 產生；這裡只列分類、日期和標題，可依分類篩選 */
+  (() => {
+    const N = S.notes || [], ul = $('list-notes'), bar = $('cats'); if (!ul) return;
+    const row = n => el('li', { className: 'note' }, el('a', { href: n.url },
+      el('span', { className: 'meta' }, el('b', { textContent: n.cat }), el('time', { dateTime: n.date, textContent: n.date.replaceAll('-', '.') })),
+      el('h3', { textContent: n.title }), n.thumb && el('img', { src: n.thumb, alt: '', width: 240, height: 160, loading: 'lazy' })));
+    const list = cat => { ul.replaceChildren(...N.filter(n => !cat || n.cat === cat).map(row)); ul.scrollTop = 0; for (const b of bar.children) b.setAttribute('aria-pressed', String(b.dataset.cat === cat)); };
+    bar.replaceChildren(...['', ...W.cats].map(c => { const b = el('button', { type: 'button', textContent: c || W.allNotes, onclick: () => list(c) }); b.dataset.cat = c; return b; }));
+    list('');
+  })();
+
   /* 進出場景 */
-  const ZONES = ['home', 'games', 'tools'];
+  const ZONES = ['home', 'games', 'tools', 'notes'];
   let now = 'home', turn = 0;
-  const parse = () => { const h = location.hash.slice(1); return h === 'games' || h === 'tools' ? h : 'home'; };
+  const parse = () => { const h = location.hash.slice(1); return ZONES.includes(h) ? h : 'home'; };
   async function show(name, { focus = true, instant = false } = {}) {
     if (name === now) return;
     const was = now, my = ++turn; now = name; if (name === 'home') document.body.classList.remove('in-zone');
     hero.classList.add('moving');
-    for (const z of ['games', 'tools']) { $('zone-' + z).hidden = true; close(z); }
+    for (const z of ZONES.slice(1)) { $('zone-' + z).hidden = true; close(z); }
     for (const a of document.querySelectorAll('nav [data-go]')) a.toggleAttribute('aria-current', a.dataset.go === name);
     if (name !== 'home') { hero.dataset.zone = name; $('zone-' + name).hidden = false; }
     poster(name);
@@ -74,11 +85,6 @@
     if (name !== now) { try { history.pushState(null, '', name === 'home' ? '#home' : '#' + name); } catch { /* 內嵌預覽不一定允許 */ } }
     if (scrollY > 4) scrollTo({ top: 0, behavior: 'smooth' });
     show(name);
-  });
-  // 從遊戲區／工具區點「工作室」：先回書房，再捲到簡介
-  document.querySelector('nav a[href="#studio"]').addEventListener('click', e => {
-    if (now === 'home') return;
-    e.preventDefault(); show('home', { instant: true, focus: false }).then(() => { try { history.pushState(null, '', '#studio'); } catch { /* 同上 */ } $('studio').scrollIntoView({ behavior: 'smooth' }); });
   });
   addEventListener('popstate', () => show(parse()));
   addEventListener('keydown', e => { if (e.key === 'Escape' && now !== 'home') (document.querySelector(`#zone-${now} .detail .all`) || document.querySelector(`#zone-${now} .back`)).click(); });

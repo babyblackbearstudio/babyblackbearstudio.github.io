@@ -150,6 +150,31 @@ window.SITE = {
       "又見面了……歡迎。"
     ]
   },
+  "notes": [
+    {
+      "id": "a-village-under-glass",
+      "url": "notes/a-village-under-glass/",
+      "title": "把一座村子裝進玻璃罩",
+      "cat": "開發日誌",
+      "date": "2026-12-24",
+      "thumb": "c/d66fee989e631f7d577185b6cef40cb0-t.ac2fdbc3a2.webp"
+    },
+    {
+      "id": "miniskirt",
+      "url": "notes/miniskirt/",
+      "title": "昨天的點子寫著「迷你裙」",
+      "cat": "隨筆",
+      "date": "2026-12-23"
+    },
+    {
+      "id": "sea-exit",
+      "url": "notes/sea-exit/",
+      "title": "替遊戲世界開一個出海口",
+      "cat": "開發日誌",
+      "date": "2026-12-21",
+      "thumb": "c/f415a6d3e39b47153859151988473766-t.618fe867c3.webp"
+    }
+  ],
   "words": {
     "play": "開始玩",
     "soon": "即將上線",
@@ -162,6 +187,12 @@ window.SITE = {
     "emptyText": "小工具很多，能拿出來的還沒有。再等一下嘛（貝比熊呵欠",
     "plate": "遊戲世界",
     "tag": "工具櫃",
-    "stand": "敲敲打打中"
+    "stand": "敲敲打打中",
+    "typePlate": "打字機",
+    "allNotes": "全部",
+    "cats": [
+      "開發日誌",
+      "隨筆"
+    ]
   }
 };
