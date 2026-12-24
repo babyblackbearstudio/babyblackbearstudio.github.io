@@ -198,12 +198,12 @@ h1,.mark{font-weight:400}.mark{font-family:var(--title);font-weight:600;font-siz
 /* 觀察點與小對白 */
 .spots{z-index:2}
 .hero:not([data-zone=home]):not(.moving) #spots{opacity:1;visibility:visible;transition:opacity .6s}
-/* 觀察點：奶油色圓牌加放大鏡，橘色光圈往外擴；點過之後縮小、不再閃，但仍看得到 */
+/* 觀察點：奶油色圓牌加放大鏡，橘色光圈往外擴（光圈的尺寸含邊框，比圓牌大 4px，尺寸都用偶數，中心才會重合）；點過之後縮小、不再閃，但仍看得到 */
 .spot{position:absolute;left:0;top:0;width:52px;height:52px;padding:0;border:0;background:none;pointer-events:auto;cursor:pointer;will-change:transform}
-.spot::before,.spot::after{content:"";position:absolute;left:50%;top:50%;width:27px;height:27px;margin:-13.5px 0 0 -13.5px;border-radius:50%}
+.spot::before,.spot::after{content:"";position:absolute;left:50%;top:50%;width:28px;height:28px;margin:-14px 0 0 -14px;border-radius:50%}
 .spot::before{background:#fff8e8;box-shadow:0 0 0 2px var(--orange),0 2px 8px #1d0f0699;transition:transform .2s,background .2s}
-.spot::after{border:2px solid var(--orange);animation:ping 2.6s ease-out infinite}
-.spot svg{position:absolute;z-index:1;left:50%;top:50%;width:17.6px;height:17.6px;margin:-8.8px 0 0 -8.8px;fill:none;stroke:#7a3d0b;stroke-width:3.4;stroke-linecap:round;transition:transform .2s}
+.spot::after{width:32px;height:32px;margin:-16px 0 0 -16px;box-sizing:border-box;border:2px solid var(--orange);animation:ping 2.6s ease-out infinite}
+.spot svg{position:absolute;z-index:1;left:50%;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;fill:none;stroke:#7a3d0b;stroke-width:3.4;stroke-linecap:round;transition:transform .2s}
 .spot:hover::before,.spot.on::before{background:#ffd58a;transform:scale(1.14)}
 .spot.seen:not(.on,:hover)::before{transform:scale(.8);background:#f7ecd6;box-shadow:0 0 0 1.6px #a87a54,0 2px 6px #1d0f0680}
 .spot.seen:not(.on,:hover) svg{transform:scale(.8)}
@@ -228,7 +228,7 @@ h1,.mark{font-weight:400}.mark{font-family:var(--title);font-weight:600;font-siz
 .in-zone .studio{display:none}
 .in-zone .hero{max-height:none}
 /* 手機上小標籤不做模糊，省下每一格的運算 */
-@media(max-width:700px){.spot::before,.spot::after{width:22.4px;height:22.4px;margin:-11.2px 0 0 -11.2px}.spot svg{width:14.4px;height:14.4px;margin:-7.2px 0 0 -7.2px}.spot .glint{width:13px;height:13px;margin:-6.5px 0 0 -6.5px}}
+@media(max-width:700px){.spot::before{width:22px;height:22px;margin:-11px 0 0 -11px}.spot::after{width:26px;height:26px;margin:-13px 0 0 -13px}.spot svg{width:14px;height:14px;margin:-7px 0 0 -7px}.spot .glint{width:13px;height:13px;margin:-6.5px 0 0 -6.5px}}
 @media(max-width:700px){.pin::before,.review summary::before,.say-box{-webkit-backdrop-filter:none;backdrop-filter:none}}
 
 /* 自由探索：文字全部收起，只留場景、觀察點和恢復按鈕 */

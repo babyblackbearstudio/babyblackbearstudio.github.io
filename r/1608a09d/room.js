@@ -282,34 +282,16 @@ async function start() {
   const plate = label(words.plate, .118, .028, '#f1dcab', '#4a2a12', 100); plate.position.set(-.33, .0178, .3995); home.scene.add(plate);
   const tag = label(words.tag, .146, .058, '#f1dcab', '#4a2a12', 130); tag.position.set(0, -.19, .7235); M.drawer.add(tag);
 
-  /* 小火車：四節車廂沿高架橋開過村子，開到兩端就收進去 */
-  const train = (() => {
-    const R = [-0.4754,0.2637,-0.4512,0.2474,-0.4269,0.2323,-0.4027,0.2185,-0.3785,0.2065,-0.3542,0.1963,-0.33,0.1882,-0.3058,0.1823,-0.2815,0.1784,-0.2573,0.1764,-0.2331,0.1762,-0.2088,0.1775,-0.1846,0.1799,-0.1604,0.183], n = R.length / 2, D = [0]; for (let i = 1; i < n; i++) D.push(D[i - 1] + Math.hypot(R[i * 2] - R[i * 2 - 2], R[i * 2 + 1] - R[i * 2 - 1]));
-    const L = D[n - 1], car = .040, gap = .0035, all = 4 * car + 3 * gap, at = s => { s = clamp(s, 0, L); let i = 1; while (i < n - 1 && D[i] < s) i++; const k = (s - D[i - 1]) / (D[i] - D[i - 1]); return [lerp(R[i * 2 - 2], R[i * 2], k), lerp(R[i * 2 - 1], R[i * 2 + 1], k)]; };
-    // 每一層：半寬、下緣、上緣、顏色、暗面
-    const Q = [[.0056, -.0050, .0060, [.36, .22, .14]], [.0040, -.0005, .0048, [1, .97, .90]], [.0043, -.0040, -.0005, [.93, .42, .10]], [.0046, .0010, .0031, [.22, .28, .33]]], P = [], C = [], I = [], S = [];
-    const slab = (q, c, a, b) => { const m = 4, o = P.length / 3, [w, z0, z1, col] = Q[q]; for (let i = 0; i <= m; i++) for (const [y, z] of [[-w, z0], [w, z0], [w, z1], [-w, z1]]) { P.push(0, 0, 0); S.push([c, a + (b - a) * i / m, y, z, q]); const k = z === z1 ? 1 : y > 0 ? .92 : .74; C.push(col[0] * k, col[1] * k, col[2] * k); }
-      for (let i = 0; i < m; i++) for (let k = 0; k < 4; k++) { const e = o + i * 4, j = (k + 1) % 4; I.push(e + k, e + j, e + 4 + j, e + k, e + 4 + j, e + 4 + k); } const e = o + m * 4; I.push(o, o + 2, o + 1, o, o + 3, o + 2, e, e + 1, e + 2, e, e + 2, e + 3); };
-    for (let c = 0; c < 4; c++) { slab(0, c, -.0012, car + .0012); slab(1, c, 0, car); slab(2, c, 0, car); for (let i = 0; i < 5; i++) slab(3, c, car * (i + .18) / 5, car * (i + .82) / 5); }
-    const g = new T.BufferGeometry(), pa = new T.Float32BufferAttribute(P, 3); g.setAttribute('position', pa); g.setAttribute('c', new T.Float32BufferAttribute(C, 3)); g.setAttribute('q', new T.Float32BufferAttribute(S.map(s => s[4]), 1)); g.setIndex(I);
-    const m = new T.Mesh(g, new T.ShaderMaterial({ side: T.DoubleSide, uniforms: U, vertexShader: `attribute vec3 c;attribute float q;varying vec3 k;varying float w;void main(){k=c;w=step(2.5,q);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);if(q<.5)gl_Position.z+=.0009*gl_Position.w;}`, fragmentShader: `varying vec3 k;varying float w;void main(){gl_FragColor=vec4(k,1.);}` }));
-    m.frustumCulled = false; m.visible = false; home.scene.add(m);
-    return u => { m.visible = u > 0 && u < 1; if (!m.visible) return; const head = u * (L + all); for (let i = 0; i < S.length; i++) { const [c, a, y, z] = S[i], s = clamp(head - c * (car + gap) - car + a, 0, L), p = at(s), b = at(s + .004), d = at(s - .004), dx = b[0] - d[0], dz = b[1] - d[1], l = Math.hypot(dx, dz) || 1, on = head - c * (car + gap) > .001 && head - c * (car + gap) - car < L - .001 ? 1 : 0; pa.setXYZ(i, p[0] - dz / l * y * on, .0897 + z * on, p[1] + dx / l * y * on); } pa.needsUpdate = true; };
-  })();
-
   const steam = new T.Mesh(new T.PlaneGeometry(.085, .2), new T.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: U, vertexShader: `varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader: `uniform float t;varying vec2 u;float w(float o){float x=.5+.16*sin(u.y*7.-t*1.1+o)*u.y+.07*sin(u.y*15.-t*1.7+o*2.);return smoothstep(.13*(.4+u.y),.0,abs(u.x-x));}
       void main(){float a=(w(0.)+.6*w(2.4))*smoothstep(0.,.18,u.y)*smoothstep(1.,.35,u.y);gl_FragColor=vec4(1.,.96,.88,a*.26);}` }));
   steam.position.set(.30, .185, .13); steam.renderOrder = 3; home.scene.add(steam);
-  const beacon = glow(home.scene, -.171, .118, .204, .05, '#ffd58a', .7);
+  glow(home.scene, -.191, .155, .225, .045, '#ffd58a', .5);   // 玻璃罩裡的燈塔；罩裡的小島是靜止的模型，什麼都不動
   glow(home.scene, .715, .465, -.03, .34, '#ffb45e', .34);
   const airGlow = [glow(home.scene, -.55, .72, -1.2, 1.9, '#ffd9a6', .12), glow(home.scene, .35, .75, -1.2, 1.4, '#ffe6c0', .06)];
   beams(home.scene, [[-1.55, 1.42, .55, .085, .30], [-1.22, 1.45, .50, .10, .36], [-.86, 1.47, .46, .085, .28], [-.42, 1.50, .40, .07, .18]], [.62, -.46, -.72], 2.6, '#ffd6a0');
   dust(home.scene, 70, [-1.4, .05, -.9], [1.0, 1.2, .55], .012, .9);
-  home.step = dt => {
-    M.cloud.position.set(.012 * Math.sin(U.t.value * .22), .004 * Math.sin(U.t.value * .6), .006 * Math.cos(U.t.value * .2));
-    train(actT / 4.6); beacon.userData.o = .35 + .45 * Math.max(0, Math.sin(U.t.value * 1.6));
-  };
+  home.step = () => {};
 
   /* ---------- 遊戲區、工具區：開場時由 warm() 全部搭好 ---------- */
   const skyDome = (frag, r = 70) => { const m = new T.Mesh(new T.SphereGeometry(r, 48, 32), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, uniforms: U, vertexShader: `varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`, fragmentShader: `uniform float t,air;varying vec3 d;${NOISE}void main(){vec3 n=normalize(d);vec3 c;${frag}gl_FragColor=vec4(c,1.);}` })); m.renderOrder = -10; return m; };
@@ -636,7 +618,7 @@ async function start() {
 
   /* ---------- 每一格 ---------- */
   const ax = V3(0, 1, 0), dir = V3(), clock = new T.Clock(), hc = V3(); let nextBlink = 2.5, yawnT = -9, hx = 0, hy = 0, act = 1;
-  // 沒人理牠時的一段戲（秒, 值）：看小火車開過村子，打個哈欠，轉過來看你，再回去看村子
+  // 沒人理牠時的一段戲（秒, 值）：看玻璃罩裡的村子，打個哈欠，轉過來看你，再回去看村子
   const ACT = 17, KEY = { yaw: [0, -.13, 3.8, -.04, 4.6, -.02, 5.6, .02, 7.2, .02, 8.1, .07, 9.6, .07, 11, -.06, 14, -.11], pitch: [0, .055, 3.8, .06, 4.7, .05, 5.5, -.07, 6.6, -.075, 7.5, .03, 8.2, 0, 9.6, 0, 11, .04], roll: [0, .012, 3.8, 0, 5.5, -.012, 6.6, -.008, 7.6, 0, 8.4, -.015, 9.6, -.012, 11, .004], gx: [0, -5, 3.7, -1, 4.6, 0, 7.6, 0, 8, 1.5, 9.6, 1.5, 11, -2] };
   const key = (K, t) => { const n = K.length; for (let i = 0; i < n; i += 2) { const a = K[i], b = i + 2 < n ? K[i + 2] : ACT, v = i + 2 < n ? K[i + 3] : K[1]; if (t <= b) return K[i + 1] + (v - K[i + 1]) * ss(0, 1, (t - a) / (b - a)); } return K[1]; };
   /* 新動作試做：每一組是一段幾秒的小戲。眼：0 睜眼 1 睜大 2 閉眼 3 笑眼 4 想睡；嘴：0 哈欠 1 閉嘴 2 笑開 3 小圓 4 抿嘴 */
