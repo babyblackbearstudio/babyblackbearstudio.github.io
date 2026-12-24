@@ -52,17 +52,21 @@
     hero.classList.add('moving');
     for (const z of ['games', 'tools']) { $('zone-' + z).hidden = true; close(z); }
     for (const a of document.querySelectorAll('nav [data-go]')) a.toggleAttribute('aria-current', a.dataset.go === name);
-    if (name !== 'home') { hero.dataset.zone = name; $('zone-' + name).hidden = false; poster(name); }
+    if (name !== 'home') { hero.dataset.zone = name; $('zone-' + name).hidden = false; }
+    poster(name);
     if (window.STAGE) await window.STAGE.go(name, instant);
     if (my !== turn) return;
     hero.dataset.zone = name; hero.classList.remove('moving'); document.body.classList.toggle('in-zone', name !== 'home');
     if (focus) setTimeout(() => (name === 'home' ? $('pin-' + was) : $('zone-' + name).querySelector('h2')).focus({ preventScroll: true }), 60);
   }
-  // 沒有 3D 時的背景圖
-  function poster(name) {
-    if (window.STAGE || hero.querySelector(`.poster[data-for=${name}]`)) return;
-    const pic = el('picture', { className: 'poster' }, Object.assign(el('source'), { media: '(min-aspect-ratio:1/1)', srcset: window.PRELOAD.at(`assets/poster-${name}-wide.webp`) }), el('img', { src: window.PRELOAD.at(`assets/poster-${name}-tall.webp`), alt: '' }));
-    pic.dataset.for = name; hero.querySelector('.poster').after(pic);
+  // 沒有 3D 時的背景圖：每個場景一張，只留目前這張看得到
+  function poster(name = now) {
+    if (window.STAGE) return;
+    if (!hero.querySelector(`.poster[data-for=${name}]`)) {
+      const pic = el('picture', { className: 'poster' }, Object.assign(el('source'), { media: '(min-aspect-ratio:1/1)', srcset: window.PRELOAD.at(`assets/poster-${name}-wide.webp`) }), el('img', { src: window.PRELOAD.at(`assets/poster-${name}-tall.webp`), alt: '' }));
+      pic.dataset.for = name; hero.querySelector('.poster').after(pic);
+    }
+    for (const p of hero.querySelectorAll('.poster')) p.hidden = p.dataset.for !== name;
   }
   addEventListener('click', e => {
     const b = e.target.closest('[data-go]'); if (!b) return;
@@ -78,6 +82,6 @@
   });
   addEventListener('popstate', () => show(parse()));
   addEventListener('keydown', e => { if (e.key === 'Escape' && now !== 'home') (document.querySelector(`#zone-${now} .detail .all`) || document.querySelector(`#zone-${now} .back`)).click(); });
-  window.UI = { phrase, show, fill, ZONES, get now() { return now; } };
+  window.UI = { phrase, show, poster, fill, ZONES, get now() { return now; } };
   if (parse() !== 'home') show(parse(), { focus: false, instant: true });
 })();

@@ -16,17 +16,27 @@
     }).catch(e => { images.delete(path); throw e; }));
     return images.get(path);
   };
-  const read = ([path, , tag]) => /\.js$/.test(path) ? import(at(path)) : image(path, tag.includes('p'));
+  /* 模型：上線版另有體積較小的 .bin（release.py 產生，gzip；開頭是 JSON 長度與 JSON，後面接各段資料）。瀏覽器不會解壓或讀取失敗時，改讀原本的 .js */
+  const models = new Map();
+  const unzip = async path => {
+    const r = await fetch(at(path)); if (!r.ok) throw new Error('讀不到 ' + path);
+    const a = new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()), n = new DataView(a.buffer).getUint32(0, true), out = JSON.parse(new TextDecoder().decode(a.subarray(4, 4 + n)));
+    let o = 4 + n; const cut = g => { g.s = g.s.map(k => a.subarray(o, o += k)); };
+    for (const g of Object.values(out)) g.s ? cut(g) : Object.values(g).forEach(cut); return out;
+  };
+  const module = path => {
+    const bin = path.replace(/\.js$/, '.bin'); if (!window.FILES?.[bin] || !self.DecompressionStream) return import(at(path));
+    if (!models.has(path)) models.set(path, unzip(bin).catch(e => { console.warn(e); return import(at(path)); }).catch(e => { models.delete(path); throw e; })); return models.get(path);
+  };
+  const read = ([path, , tag]) => /\.js$/.test(path) ? module(path) : image(path, tag.includes('p'));
   const fetchAll = list => Promise.all(list.map(f => { all += f[1]; return read(f).catch(e => console.warn(e)).then(() => { got += f[1]; moved = performance.now(); }); }));
   const pick = (yes, no = '') => window.ASSETS.filter(([, , t]) => [...yes].every(c => t.includes(c)) && ![...no].some(c => t.includes(c)));
 
-  /* 標記：s 只給手機、l 只給電腦、n 夜晚、f 沒有 3D 時的背景圖、p 清單與介紹裡的圖片 */
-  const size = small ? 'l' : 's', jobs = [fetchAll(pick('', 'nf' + size))];
+  /* 標記：s 只給手機、l 只給電腦、f 沒有 3D 時的背景圖、p 清單與介紹裡的圖片 */
+  const jobs = [fetchAll(pick('', 'f' + (small ? 'l' : 's')))];
   const loaded = new Promise(r => document.addEventListener('DOMContentLoaded', () => {
     box = document.getElementById('load'); bar = box.querySelector('[role=progressbar]'); num = box.querySelector('b');
     for (const e of [document.querySelector('.top'), document.querySelector('main')]) e.inert = true;
-    const t = window.LOOK?.time, h = new Date().getHours();
-    if (t === 1 || (t === 2 && (h >= 18 || h < 6))) jobs.push(fetchAll(pick('n', 'f' + size)));
     jobs.push(Promise.all([...document.fonts].map(f => f.load().catch(() => {}))));
     r();
   }));
@@ -45,7 +55,7 @@
     if (open) return; open = true; clearInterval(timer); paint(1);
     for (const e of document.querySelectorAll('[inert]')) e.inert = false;
     root.classList.remove('loading'); dispatchEvent(new Event('preload-open'));
-    setTimeout(() => { box.remove(); images.clear(); }, 900); setTimeout(store, 2500);
+    setTimeout(() => { box.remove(); images.clear(); models.clear(); }, 900); setTimeout(store, 2500);
   };
   const paint = v => { shown = v; if (!box) return; const n = Math.round(v * 100); box.style.setProperty('--p', v); num.textContent = n + '%'; bar.setAttribute('aria-valuenow', n); };
   const timer = setInterval(() => {
@@ -56,7 +66,7 @@
   }, 80);
 
   window.PRELOAD = {
-    image, at, module: path => import(at(path)), get open() { return open; },
+    image, at, module, get open() { return open; },
     built(v) { built = v; moved = performance.now(); },
     /* room.js 交回「場景搭好了」；傳 null 代表這台裝置沒有 3D，改讀背景圖 */
     async scene(job) {
