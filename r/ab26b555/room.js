@@ -1,8 +1,8 @@
 /* 貝比熊工作室的三個場景：書房、玻璃罩裡的遊戲區、抽屜裡的工具區。
    光影已事先算好存在貼圖裡，這裡只負責擺放、鏡頭、轉場，與少量會動的東西。
    座標：x 向右、y 向上、z 朝向觀眾。書房 1 單位約 1 公尺，桌面高度 = 0。 */
-import * as T from '../../c/lib-88b95f2e72/three.module.min.js';
-import { MeshoptDecoder as MESH } from '../../c/lib-88b95f2e72/meshopt_decoder.js';
+import * as T from '../../c/lib-80e4684912/three.js';   // 只含用得到的部分，由 build/lib.sh 產生；多用一個 T.xxx 時要重跑
+import { MeshoptDecoder as MESH } from '../../c/lib-80e4684912/meshopt_decoder.js';
 
 const hero = document.getElementById('home'), canvas = document.getElementById('room');
 const $ = id => document.getElementById(id);
@@ -47,35 +47,35 @@ async function start() {
   const black = new T.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); black.needsUpdate = true;
 
   /* ---------- 共用的動態參數 ---------- */
-  const U = { t: { value: 0 }, night: { value: 0 }, wind: { value: 0 }, gloss: { value: 0 }, air: { value: 0 }, yawn: { value: 0 }, view: { value: black }, ink: { value: 0 }, px: { value: new T.Vector3(.002, .002, 1000) }, ph: { value: 800 } };
-  /* Blender 算好的書房光影（黃昏、夜晚各一張）：從算圖的鏡位投影到模型上；被擋住、背對那個鏡位的地方退回烘焙貼圖 */
+  const U = { t: { value: 0 }, wind: { value: 0 }, gloss: { value: 0 }, air: { value: 0 }, yawn: { value: 0 }, view: { value: black }, ink: { value: 0 }, px: { value: new T.Vector3(.002, .002, 1000) }, ph: { value: 800 } };
+  /* Blender 算好的光影：從算圖的鏡位投影到模型上；被擋住、背對那個鏡位的地方退回烘焙貼圖 */
   const EYES = {
     home: { n: 1.5, f: 10, crop: 0.325, m: [1,1.01644e-20,-0.000549943,0,-8.15787e-05,0.988936,-0.14834,0,0.000543858,0.14834,0.988936,0,-0.0277363,0.927428,4.01619,1], p: [1.91191,0,0,0,0,3.05905,0,0,-0.3,0,-1.35294,-1,0,0,-3.52941,0] },
     games: { n: 3, f: 90, crop: 0.225, m: [1,0,0,0,0,0.99999,-0.00454541,0,0,0.00454541,0.99999,0,0.1,2.66,9.19986,1], p: [.96,0,0,0,0,1.536,0,0,-0.12,0,-1.06897,-1,0,0,-6.2069,0] },
     tools: { n: 3, f: 40, crop: 0.225, m: [1,0,0,0,0,0.985914,-0.167253,0,0,0.167253,0.985914,0,0.1,3.45669,8.63942,1], p: [1.09649,0,0,0,0,1.75439,0,0,-0.12,0,-1.16216,-1,0,0,-6.48649,0] },
   };
   function eye(name) {
-    const e = EYES[name], pv = new T.Matrix4().fromArray(e.m).invert(), pp = new T.Matrix4().fromArray(e.p), o = { u: { pm: { value: pp.clone().multiply(pv) }, pc: { value: new T.Vector3(e.m[12], e.m[13], e.m[14]) }, nf: { value: new T.Vector2(e.n, e.f) }, pd: { value: black }, pj: { value: black }, pjN: { value: black }, pk: { value: 0 }, pkN: { value: 0 }, pr: { value: new T.Vector4(0, 0, 1, 1) } } };
+    const e = EYES[name], pv = new T.Matrix4().fromArray(e.m).invert(), pp = new T.Matrix4().fromArray(e.p), o = { u: { pm: { value: pp.clone().multiply(pv) }, pc: { value: new T.Vector3(e.m[12], e.m[13], e.m[14]) }, nf: { value: new T.Vector2(e.n, e.f) }, pd: { value: black }, pj: { value: black }, pk: { value: 0 }, pr: { value: new T.Vector4(0, 0, 1, 1) } } };
     // 從算圖鏡位量一次深度，之後就知道哪些面看得到
     const depth = () => {
-      const rt = new T.WebGLRenderTarget(2048, 1280, { depthTexture: new T.DepthTexture(2048, 1280, T.UnsignedIntType), minFilter: T.NearestFilter, magFilter: T.NearestFilter }), c = new T.PerspectiveCamera(), sc = new T.Scene(), mt = new T.MeshBasicMaterial({ side: T.DoubleSide });
+      const rt = o.rt ||= new T.WebGLRenderTarget(2048, 1280, { format: T.RedFormat, depthTexture: new T.DepthTexture(2048, 1280, T.UnsignedIntType), minFilter: T.NearestFilter, magFilter: T.NearestFilter }), c = new T.PerspectiveCamera(), sc = new T.Scene(), mt = new T.MeshBasicMaterial({ side: T.DoubleSide });
       c.matrixAutoUpdate = false; c.matrix.copy(pv).invert(); c.projectionMatrix.copy(pp); c.projectionMatrixInverse.copy(pp).invert(); c.updateMatrixWorld(true);
       for (const [g, z] of o.solid) { const m = new T.Mesh(g, mt); m.position.z = z; sc.add(m); }
       gl.setRenderTarget(rt); gl.render(sc, c); gl.setRenderTarget(null); o.u.pd.value = rt.depthTexture;
     };
-    const load = async n => { const t = await tex('proj' + (name === 'home' ? '' : '_' + name) + (small ? '-s' : '') + (n ? '-n' : '') + '.webp'); if (small) o.u.pr.value.set(e.crop, 0, .65, 1); o.u[n ? 'pjN' : 'pj'].value = t; if (!n) depth(); gl.initTexture(t); const k = o.u[n ? 'pkN' : 'pk']; k.to = 1; if (n && U.night.value > .5) k.value = 1; wake(); };
-    o.day = () => o.d ||= load(0).catch(() => {}); o.dark = () => o.n ||= load(1).catch(() => {}); o.solid = []; return o;
+    const load = async () => { const t = await tex('proj' + (name === 'home' ? '' : '_' + name) + (small ? '-s' : '') + '.webp'); if (small) o.u.pr.value.set(e.crop, 0, .65, 1); o.u.pj.value = t; depth(); gl.initTexture(t); o.u.pk.to = 1; wake(); };
+    o.day = () => o.d ||= load().catch(() => {}); o.again = () => { if (o.u.pk.to) depth(); }; o.solid = []; return o;
   }
   const EYE = { home: eye('home'), games: eye('games'), tools: eye('tools') };
   const NOISE = `float hash(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
     float vn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z);}`;
   const OCT = `vec3 oct(vec2 e){e=e*2.-1.;vec3 v=vec3(e,1.-abs(e.x)-abs(e.y));if(v.z<0.)v.xy=(1.-abs(v.yx))*vec2(v.x>=0.?1.:-1.,v.y>=0.?1.:-1.);return normalize(v);}`;
-  /* 烤好光影的物件：黃昏／夜晚兩張貼圖混合，外加反光、微風、遠近霧氣 */
+  /* 烤好光影的物件：外加反光、微風、遠近霧氣 */
   function baked(map, o = {}) {
     const m = new T.ShaderMaterial({
       side: o.side ?? T.DoubleSide,
       defines: { ...(o.proj && { PROJ: 1 }), ...(o.sea && { SEA: 1 }), ...(o.felt && { FELT: 1 }), ...(o.cut && { CUT: o.cut.toFixed(1) }), ...(o.fog && { FOG: 1 }), ...(o.sway && { SWAY: o.sway.toFixed(4) }) },
-      uniforms: { ...U, map: { value: map }, mapN: { value: black }, hasN: { value: 0 }, haze: { value: o.haze ?? 0 }, ...(o.proj && { ...o.proj.u, rest: { value: V3(0, 0, o.rest || 0) } }) },
+      uniforms: { ...U, map: { value: map }, haze: { value: o.haze ?? 0 }, ...(o.proj && { ...o.proj.u, rest: { value: V3(0, 0, o.rest || 0) } }) },
       vertexShader: `attribute vec2 aN,aX;
         #ifdef PROJ
         uniform mat4 pm;uniform vec3 rest,pc;varying vec4 pq;varying float pf;
@@ -89,9 +89,9 @@ async function start() {
         float w=aX.x*wind*SWAY;p.x+=w*(sin(t*1.15+p.x*2.+p.y*1.5)+.45*sin(t*2.6+p.x*5.+p.z*3.)+.5);p.z+=w*.5*sin(t*1.5+p.x*4.);
         #endif
         vec4 q=modelMatrix*vec4(p,1.);P=q.xyz;N=normalize(mat3(modelMatrix)*oct(aN));gl_Position=projectionMatrix*viewMatrix*q;}`,
-      fragmentShader: `uniform sampler2D map,mapN,view;uniform float night,hasN,gloss,haze,t;varying vec2 u;varying vec3 P,N;varying float g;${NOISE}
+      fragmentShader: `uniform sampler2D map,view;uniform float gloss,haze,t;varying vec2 u;varying vec3 P,N;varying float g;${NOISE}
         #ifdef PROJ
-        uniform sampler2D pd,pj,pjN;uniform vec2 nf;uniform float pk,pkN;uniform vec4 pr;uniform vec3 pc;varying vec4 pq;varying float pf;
+        uniform sampler2D pd,pj;uniform vec2 nf;uniform float pk;uniform vec4 pr;uniform vec3 pc;varying vec4 pq;varying float pf;
         float clr(vec2 q){float d=nf.x*nf.y/(nf.y-texture2D(pd,q).r*(nf.y-nf.x));return step(pq.w*.86,d);}
         float seen(vec2 q){float d=nf.x*nf.y/(nf.y-texture2D(pd,q).r*(nf.y-nf.x));return step(pq.w,d+(.0040*pq.w+.003)/max(abs(pf),.06));}
         #endif
@@ -102,25 +102,23 @@ async function start() {
         #ifdef FELT
         c*=.80+.27*vn(P*vec3(19.,26.,19.))+.17*vn(P.zxy*47.);   // 羊毛氈的毛流，轉到側面時才不會太平滑
         #endif
-        vec3 n=night>0.?(hasN>.5?texture2D(mapN,u).rgb:c*vec3(.24,.30,.44)):c;
         #ifdef PROJ
         if(pk>0.){vec2 q=pq.xy/pq.w*.5+.5,e=smoothstep(vec2(0.),vec2(.06,.18),q)*smoothstep(vec2(1.),vec2(.95),q),s=(q-pr.xy)/pr.zw;float x=.0014,y=.0022;
           float w=e.x*e.y*smoothstep(0.,.03,s.x)*smoothstep(1.,.97,s.x)*smoothstep(.03,.10,abs(pf))*seen(q)*(seen(q+vec2(x,y))+seen(q+vec2(-x,y))+seen(q+vec2(x,-y))+seen(q-vec2(x,y)))*.25;w=smoothstep(.55,1.,w);
           if(w>0.&&pq.w>18.){float aw=smoothstep(.4,1.6,distance(cameraPosition,pc));if(aw>0.)w*=1.-aw*(1.-clr(q+vec2(.004,.006))*clr(q+vec2(-.004,.006))*clr(q+vec2(.004,-.006))*clr(q-vec2(.004,.006))*clr(q+vec2(0.,.003))*clr(q-vec2(0.,.003))*clr(q+vec2(0.,.009))*clr(q-vec2(0.,.009)));}   // 遠山：前景的邊緣不要印在山上，只有離開主鏡位才需要
-          if(w>0.){c=mix(c,texture2D(pj,s).rgb,w*pk);n=night>0.?mix(n,texture2D(pjN,s).rgb,w*pkN):c;}}
+          if(w>0.)c=mix(c,texture2D(pj,s).rgb,w*pk);}
         #endif
-        c=mix(c,n,night);
         vec3 V=normalize(cameraPosition-P),M=normalize(N);if(dot(M,V)<0.)M=-M;float F=1.-max(0.,dot(M,V));
         #ifdef SEA
         if(gloss>0.&&g>.8){float a=vn(vec3(P.xz*vec2(1.1,3.2),t*.35)),b=vn(vec3(P.xz*vec2(5.,16.)+a*2.,t*.8));
-          c+=gloss*(mix(vec3(.30,.25,.17),vec3(.12,.18,.30),night)*(a-.5)*.22+mix(vec3(1.,.86,.6),vec3(.7,.8,1.),night)*smoothstep(.80,.95,b)*(.10+.22*smoothstep(4.,-6.,P.z)));}
+          c+=gloss*(vec3(.30,.25,.17)*(a-.5)*.22+vec3(1.,.86,.6)*smoothstep(.80,.95,b)*(.10+.22*smoothstep(4.,-6.,P.z)));}
         #elif defined(FOG)
-        if(gloss>0.)c+=gloss*smoothstep(.45,.9,g)*pow(F,3.)*mix(vec3(.5,.40,.26),vec3(.12,.18,.3),night);
+        if(gloss>0.)c+=gloss*smoothstep(.45,.9,g)*pow(F,3.)*vec3(.5,.40,.26);
         #endif
         #ifdef FOG
-        float d=distance(cameraPosition,P);c=mix(c,mix(vec3(.80,.90,.96),vec3(.10,.17,.32),night),smoothstep(14.,40.,d)*.30);
+        float d=distance(cameraPosition,P);c=mix(c,vec3(.80,.90,.96),smoothstep(14.,40.,d)*.30);
         #endif
-        c=mix(c,mix(vec3(.93,.80,.62),vec3(.10,.16,.29),night),haze);
+        c=mix(c,vec3(.93,.80,.62),haze);
         gl_FragColor=vec4(c,1.);}`,
     });
     return m;
@@ -130,7 +128,7 @@ async function start() {
   const lines = [], showInk = m => { m.visible = state.ink > 0; if (m.visible && !m.geometry.attributes.aS) smooth(m.geometry); };
   function inked(mesh, wide, o = {}) {
     const g = mesh.geometry, b = mesh.material.uniforms, m = new T.Mesh(g, new T.ShaderMaterial({
-      side: T.BackSide, defines: o.sway ? { SWAY: o.sway.toFixed(4) } : {}, uniforms: { ...U, map: b.map, mapN: b.mapN, hasN: b.hasN, wide: { value: wide }, haze: b.haze },
+      side: T.BackSide, defines: o.sway ? { SWAY: o.sway.toFixed(4) } : {}, uniforms: { ...U, map: b.map, wide: { value: wide }, haze: b.haze },
       vertexShader: `attribute vec3 aS;attribute vec2 aX;varying vec2 u;varying float far;uniform float t,wind,ink,wide;uniform vec3 px;
         void main(){u=uv;vec3 p=position;
         #ifdef SWAY
@@ -138,8 +136,8 @@ async function start() {
         #endif
         vec4 q=projectionMatrix*modelViewMatrix*vec4(p,1.);vec3 n=mat3(modelViewMatrix)*aS;float l=min(1.7,wide*px.z/q.w)*mix(.45,2.,ink)*(.7+.5*smoothstep(-.6,.6,dot(n.xy,vec2(.5,-.8))));
         q.xy+=n.xy/max(length(n),.001)*px.xy*l*q.w;q.z+=.00025*q.w;far=q.w;gl_Position=q;}`,
-      fragmentShader: `uniform sampler2D map,mapN;uniform float night,hasN,ink,haze;varying vec2 u;varying float far;void main(){vec3 c=texture2D(map,u,2.).rgb;c=mix(c,hasN>.5?texture2D(mapN,u,2.).rgb:c*.3,night);c=mix(c*.86,c*c*mix(.32,.30,night)+vec3(.035,.018,.012),smoothstep(0.,.7,ink)*.92+.08);
-        ${o.fog ? 'c=mix(c,mix(vec3(.80,.90,.96),vec3(.10,.17,.32),night),smoothstep(12.,34.,far)*.6);' : ''}c=mix(c,mix(vec3(.93,.80,.62),vec3(.10,.16,.29),night),haze);gl_FragColor=vec4(c,1.);}` }));
+      fragmentShader: `uniform sampler2D map;uniform float ink,haze;varying vec2 u;varying float far;void main(){vec3 c=texture2D(map,u,2.).rgb;c=mix(c*.86,c*c*.32+vec3(.035,.018,.012),smoothstep(0.,.7,ink)*.92+.08);
+        ${o.fog ? 'c=mix(c,vec3(.80,.90,.96),smoothstep(12.,34.,far)*.6);' : ''}c=mix(c,vec3(.93,.80,.62),haze);gl_FragColor=vec4(c,1.);}` }));
     m.frustumCulled = m.visible = false; mesh.add(m); lines.push(m); if (state.ink > 0) showInk(m); return m;
   }
   // 同一個位置的頂點共用平均法線，硬邊的地方線才不會裂開
@@ -176,13 +174,13 @@ async function start() {
       vec4 q=modelMatrix*vec4(p,1.);P=q.xyz;N=normalize(mat3(modelMatrix)*n);gl_Position=projectionMatrix*viewMatrix*q;}`;
     const body = new T.Mesh(geo, new T.ShaderMaterial({ uniforms: u, vertexShader: VS(false), fragmentShader: `uniform sampler2D map,lidT,det,fA;uniform vec2 face,gaze,mouS;uniform vec4 brow;uniform float fx,eyeK,mouK,blush;
       vec4 cell(vec2 p,vec4 r){vec2 q=clamp(p,vec2(0.),r.zw);vec4 a=texture2D(fA,vec2((r.x+q.x)/1024.,1.-(r.y+q.y)/1980.));a.a*=step(length(p-q),.01);return a;}
-      vec2 spin(vec2 p,vec2 o,float a){p-=o;return o+vec2(cos(a)*p.x+sin(a)*p.y,cos(a)*p.y-sin(a)*p.x);}uniform float night,blink,yawn,air,t;varying vec2 u;varying vec3 N,P;varying float k;
+      vec2 spin(vec2 p,vec2 o,float a){p-=o;return o+vec2(cos(a)*p.x+sin(a)*p.y,cos(a)*p.y-sin(a)*p.x);}uniform float blink,yawn,air,t;varying vec2 u;varying vec3 N,P;varying float k;
       void main(){vec2 S=vec2(1664.,820.);vec3 c,d=texture2D(det,u).rgb;float isHead=step(1.5,k)*step(k,2.5),tuft=step(3.2,k)*step(k,3.6),iris=0.,ringOk=1.;
       if(isHead>.5){vec2 i=vec2(u.x,1.-u.y)*S-face,m=vec2(455.,612.),e=i-m;ringOk=smoothstep(120.,190.,distance(i,vec2(470.,590.)));float f=smoothstep(1.,.30,length(e/vec2(66.,72.)));i=m+e*(1.-yawn*vec2(.12,.30)*f);
         // 眼珠跟著看的方向移動
         vec2 l1=(i-vec2(378.,497.))/vec2(40.,24.),l2=(i-vec2(597.,507.))/vec2(42.,24.);float w1=smoothstep(1.,.35,length(l1)),w2=smoothstep(1.,.35,length(l2));i-=gaze*(w1+w2);
         vec2 z=(i+face)/S;c=texture2D(map,vec2(z.x,1.-z.y)).rgb;float gl=dot(c,vec3(.333));iris=max(w1,w2)*smoothstep(.20,.30,gl)*smoothstep(.62,.50,gl);
-        c+=iris*mix(vec3(.10,.065,.02),vec3(.12,.07,.02),night)*smoothstep(-.35,.6,max(l1.y*step(.01,w1),l2.y*step(.01,w2)));
+        c+=iris*vec3(.10,.065,.02)*smoothstep(-.35,.6,max(l1.y*step(.01,w1),l2.y*step(.01,w2)));
         vec2 b=(vec2(u.x,1.-u.y)*S-face-vec2(300.,450.))/vec2(390.,95.);if(blink>.02&&b.x>0.&&b.x<1.&&b.y>0.&&b.y<1.){vec4 l=texture2D(lidT,vec2(b.x,1.-b.y));if(distance(i,vec2(470.,590.))>101.){float cut=blink>.95?1.:1.-smoothstep(blink*.62-.03,blink*.62+.03,b.y);c=mix(c,l.rgb,l.a*cut);iris*=1.-l.a*cut;}}
         // 換表情：先擦掉原本的眉眼口，再疊上選到的那一組
         if(fx>.5){vec2 h=vec2(u.x,1.-u.y)*S-face;vec4 a=cell((h-vec2(300.,350.))*2.,vec4(0.,0.,780.,620.));c=mix(c,a.rgb,a.a);iris=0.;
@@ -192,22 +190,22 @@ async function start() {
           q=(h-vec2(454.,604.))/mouS+vec2(454.,604.);a=cell((q-vec2(412.,562.))*2.,vec4(812.,216.*mouK,180.,200.));c=mix(c,a.rgb,a.a);}}
       else c=texture2D(map,u).rgb;
       vec3 n=normalize(N),V=normalize(cameraPosition-P);float lum=dot(c,vec3(.3,.59,.11)),dark=smoothstep(.42,.25,lum),fur=dark*(1.-iris),far=smoothstep(.0016,.0045,max(fwidth(u.x),fwidth(u.y))),hair=d.r-.5;
-      vec3 L=normalize(mix(vec3(-.55,.50,.62),vec3(.78,.10,.45),night));
-      float hl=dot(n,L)*.5+.5+hair*mix(.08*(1.-isHead),.30,dark)*(1.-far),w=fwidth(dot(n,L)*.5+.5)*.8+.008,th=mix(.40,.20,night),lit=smoothstep(th-w,th+w,hl),lit2=smoothstep(th-.17-w,th-.17+w,hl),band=(smoothstep(th-w-.07,th-w,hl)-lit*1.)*(1.-tuft);
+      vec3 L=normalize(vec3(-.55,.50,.62));
+      float hl=dot(n,L)*.5+.5+hair*mix(.08*(1.-isHead),.30,dark)*(1.-far),w=fwidth(dot(n,L)*.5+.5)*.8+.008,th=.40,lit=smoothstep(th-w,th+w,hl),lit2=smoothstep(th-.17-w,th-.17+w,hl),band=(smoothstep(th-w-.07,th-w,hl)-lit*1.)*(1.-tuft);
       if(tuft>.5)lit=lit2=1.;lit*=1.-smoothstep(.38,.62,d.g+hair*.7*dark)*(tuft>.5?0.:1.);
-      vec3 sh=mix(mix(vec3(.87,.71,.60),vec3(.72,.69,.82),dark),mix(vec3(.66,.47,.44),vec3(.40,.44,.66),dark),night);
-      vec3 hi=mix(mix(vec3(1.05,1.01,.94),vec3(1.04,1.02,1.01),dark),vec3(1.02,.80,.58),night);
-      c*=mix(sh*mix(vec3(.84,.82,.90),vec3(1.),lit2),hi,lit);c*=1.+max(0.,band)*mix(vec3(.10,-.02,-.10),vec3(.10,.08,.16),dark)*(1.-night*.5);
-      c+=dark*mix(vec3(.006,.005,.005),vec3(.012,.018,.040),night);
+      vec3 sh=mix(vec3(.87,.71,.60),vec3(.72,.69,.82),dark);
+      vec3 hi=mix(vec3(1.05,1.01,.94),vec3(1.04,1.02,1.01),dark);
+      c*=mix(sh*mix(vec3(.84,.82,.90),vec3(1.),lit2),hi,lit);c*=1.+max(0.,band)*mix(vec3(.10,-.02,-.10),vec3(.10,.08,.16),dark);
+      c+=dark*vec3(.006,.005,.005);
       // 毛的筆觸、毯子的織紋
-      float st=(d.b-.5)*(1.-far)*(1.-tuft);c+=fur*st*mix(vec3(.105,.10,.115),vec3(.10,.085,.09),night)*(.55+.6*lit);c*=1.+(1.-dark)*(1.-isHead)*st*.22;
+      float st=(d.b-.5)*(1.-far)*(1.-tuft);c+=fur*st*vec3(.105,.10,.115)*(.55+.6*lit);c*=1.+(1.-dark)*(1.-isHead)*st*.22;
       // 頭頂與耳朵的一圈毛光：位置跟著視線走，邊緣被毛流切成一撮一撮
-      float ring=dot(normalize(vec3(n.x*.55,n.y,n.z)),normalize(vec3(mix(-.18,.30,night),.80,.62)+V*.25))+hair*.12,rg=smoothstep(.945,.955,ring)*smoothstep(.992,.982,ring);
-      c+=ringOk*rg*fur*step(.5,k)*(1.-tuft)*mix(vec3(.075,.068,.062),vec3(.10,.06,.035),night)*(.35+.65*lit);
-      float F=1.-max(0.,dot(n,V)),side=smoothstep(-.1,.35,mix(-n.x*.8+n.y*.7,n.x,night)),rw=fwidth(F)+.01,rf=F+hair*.10*dark,rim=smoothstep(.71-rw,.71+rw,rf)*side*(1.-tuft),rim2=smoothstep(.35,.95,rf)*side*(1.-tuft);
-      c+=(rim+rim2*.35)*mix(mix(vec3(.13,.10,.04),vec3(.42,.29,.15),dark),mix(vec3(.16,.08,.02),vec3(.38,.20,.08),dark),night)*(.6+.4*air);
+      float ring=dot(normalize(vec3(n.x*.55,n.y,n.z)),normalize(vec3(-.18,.80,.62)+V*.25))+hair*.12,rg=smoothstep(.945,.955,ring)*smoothstep(.992,.982,ring);
+      c+=ringOk*rg*fur*step(.5,k)*(1.-tuft)*vec3(.075,.068,.062)*(.35+.65*lit);
+      float F=1.-max(0.,dot(n,V)),side=smoothstep(-.1,.35,-n.x*.8+n.y*.7),rw=fwidth(F)+.01,rf=F+hair*.10*dark,rim=smoothstep(.71-rw,.71+rw,rf)*side*(1.-tuft),rim2=smoothstep(.35,.95,rf)*side*(1.-tuft);
+      c+=(rim+rim2*.35)*mix(vec3(.13,.10,.04),vec3(.42,.29,.15),dark)*(.6+.4*air);
       gl_FragColor=vec4(c,1.);}` }));
-    const line = new T.Mesh(geo, new T.ShaderMaterial({ side: T.BackSide, uniforms: u, vertexShader: VS(true), fragmentShader: `uniform float night;varying float k;void main(){vec3 c=k<.5?vec3(.23,.115,.065):k>3.5?vec3(.18,.10,.075):vec3(.095,.09,.10);gl_FragColor=vec4(c*mix(1.,.5,night),1.);}` }));
+    const line = new T.Mesh(geo, new T.ShaderMaterial({ side: T.BackSide, uniforms: u, vertexShader: VS(true), fragmentShader: `varying float k;void main(){vec3 c=k<.5?vec3(.23,.115,.065):k>3.5?vec3(.18,.10,.075):vec3(.095,.09,.10);gl_FragColor=vec4(c,1.);}` }));
     const root = new T.Group(); root.add(line, body); body.frustumCulled = line.frustumCulled = false;
     const m = new T.Matrix4(), back = new T.Matrix4().makeTranslation(-NK.x, -NK.y, -NK.z), e = new T.Euler(), q = new T.Quaternion(), one = V3(1, 1, 1), at = V3(), eL = V3(-.157, .6033, .0899), eR = V3(.0723, .5909, .0941), a2 = V3(), b2 = V3(), front = V3(0, 0, 1), spin = new T.Quaternion(), LEVEL = -.012;
     // 轉頭、低頭時，兩眼連線在畫面上會跟著斜；原圖的頭本身也偏右下約 3 度。先量出目前的斜度，再補到 LEVEL，roll 才是真正看得到的歪頭角度
@@ -221,9 +219,9 @@ async function start() {
     const size = Math.min(px, 440 / [...txt].length); g.fillStyle = ink; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `700 ${size}px "Bear Kai",serif`; g.fillText(txt, 256, c.height / 2 + size * .04);
     const t = new T.CanvasTexture(c); t.anisotropy = 4; return t;
   };
-  const label = (...a) => new T.Mesh(new T.PlaneGeometry(a[1], a[2]), new T.ShaderMaterial({ uniforms: { map: { value: labelTex(...a) }, night: U.night }, vertexShader: `varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`, fragmentShader: `uniform sampler2D map;uniform float night;varying vec2 u;void main(){gl_FragColor=vec4(texture2D(map,u).rgb*mix(vec3(1.),vec3(.52,.44,.38),night),1.);}` }));
+  const label = (...a) => new T.Mesh(new T.PlaneGeometry(a[1], a[2]), new T.ShaderMaterial({ uniforms: { map: { value: labelTex(...a) } }, vertexShader: `varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`, fragmentShader: `uniform sampler2D map;varying vec2 u;void main(){gl_FragColor=vec4(texture2D(map,u).rgb,1.);}` }));
   const sprites = [];
-  const glow = (scene, x, y, z, s, c, o, k = 1, kn = 1) => { const m = new T.Sprite(new T.SpriteMaterial({ map: dot, color: c, opacity: o, blending: T.AdditiveBlending, depthWrite: false, transparent: true })); m.position.set(x, y, z); m.scale.setScalar(s); m.renderOrder = 5; m.userData = { o, k, kn }; scene.add(m); sprites.push(m); return m; };
+  const glow = (scene, x, y, z, s, c, o) => { const m = new T.Sprite(new T.SpriteMaterial({ map: dot, color: c, opacity: o, blending: T.AdditiveBlending, depthWrite: false, transparent: true })); m.position.set(x, y, z); m.scale.setScalar(s); m.renderOrder = 5; m.userData = { o, k: 1 }; scene.add(m); sprites.push(m); return m; };
   const airy = [];   // 光線與灰塵，關掉時不畫
   /* 光裡的灰塵：中心會寫入深度，焦點內的灰塵清楚，焦點外的跟著景深變成柔光點 */
   const dust = (scene, n, lo, hi, size, op) => {
@@ -232,59 +230,47 @@ async function start() {
     const m = new T.Points(g, new T.ShaderMaterial({ transparent: true, blending: T.AdditiveBlending, uniforms: { ...U, lo: { value: V3(...lo) }, box: { value: V3(...hi).sub(V3(...lo)) }, size: { value: size }, op: { value: op } },
       vertexShader: `attribute float s;uniform float t,ph,size;uniform vec3 lo,box;varying float k;void main(){vec3 q=fract(position+vec3(.018*sin(t*.3+s),t*(.006+.005*sin(s*3.)),.014*cos(t*.23+s*2.)));vec3 e=smoothstep(vec3(0.),vec3(.12),q)*smoothstep(vec3(1.),vec3(.88),q);
         k=e.x*e.y*e.z*(.45+.55*sin(t*.7+s*5.)*sin(t*.31+s));vec4 v=modelViewMatrix*vec4(lo+box*q,1.);gl_Position=projectionMatrix*v;gl_PointSize=clamp(size*(.6+.4*sin(s*7.))*projectionMatrix[1][1]*ph*.5/gl_Position.w,1.5,14.);}`,
-      fragmentShader: `uniform float air,op,night;varying float k;void main(){float d=length(gl_PointCoord-.5)*2.,a=smoothstep(1.,.15,d)*max(k,0.)*air*op;if(a<.03)discard;gl_FragColor=vec4(vec3(1.,.90,.70)*a*(1.-.5*night),1.);}` }));
+      fragmentShader: `uniform float air,op;varying float k;void main(){float d=length(gl_PointCoord-.5)*2.,a=smoothstep(1.,.15,d)*max(k,0.)*air*op;if(a<.03)discard;gl_FragColor=vec4(vec3(1.,.90,.70)*a,1.);}` }));
     m.frustumCulled = false; m.renderOrder = 7; scene.add(m); airy.push(m); return m;
   };
   /* 斜射的光束：一片片面向鏡頭的柔光 */
-  const beams = (scene, list, dir, len, col, colN) => {
+  const beams = (scene, list, dir, len, col) => {
     const D = V3(...dir).normalize(), g = new T.BufferGeometry(), P = [], X = [], I = [];
     list.forEach(([x, y, z, w, a], i) => { for (const [s, e] of [[-1, 0], [1, 0], [-1, 1], [1, 1]]) { P.push(x + D.x * len * e, y + D.y * len * e, z + D.z * len * e); X.push(s, e, w, a); } I.push(i * 4, i * 4 + 1, i * 4 + 3, i * 4, i * 4 + 3, i * 4 + 2); });
     g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('q', new T.Float32BufferAttribute(X, 4)); g.setIndex(I);
     const m = new T.Mesh(g, new T.ShaderMaterial({
-      uniforms: { ...U, D: { value: D }, col: { value: new T.Color(col) }, colN: { value: new T.Color(colN) } }, transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending,
+      uniforms: { ...U, D: { value: D }, col: { value: new T.Color(col) } }, transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending,
       vertexShader: `attribute vec4 q;varying vec4 v;varying vec3 P;uniform vec3 D;void main(){v=q;vec3 s=normalize(cross(D,cameraPosition-position));P=position+s*q.x*q.z*(1.+.35*q.y);gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);}`,
-      fragmentShader: `uniform float air,night,t;uniform vec3 col,colN;varying vec4 v;varying vec3 P;${NOISE}void main(){float a=(.45*pow(max(0.,1.-v.x*v.x),1.6)+.55*smoothstep(1.,.90,abs(v.x+.05*sin(v.y*9.))))*smoothstep(0.,.22,v.y)*smoothstep(1.,.45,v.y);
-        a*=.72+.5*vn(P*vec3(3.,3.,3.)/max(1.,v.z*4.)+vec3(t*.05,-t*.03,t*.04));gl_FragColor=vec4(mix(col,colN,night)*a*v.w*air,1.);}`,
+      fragmentShader: `uniform float air,t;uniform vec3 col;varying vec4 v;varying vec3 P;${NOISE}void main(){float a=(.45*pow(max(0.,1.-v.x*v.x),1.6)+.55*smoothstep(1.,.90,abs(v.x+.05*sin(v.y*9.))))*smoothstep(0.,.22,v.y)*smoothstep(1.,.45,v.y);
+        a*=.72+.5*vn(P*vec3(3.,3.,3.)/max(1.,v.z*4.)+vec3(t*.05,-t*.03,t*.04));gl_FragColor=vec4(col*a*v.w*air,1.);}`,
     })); m.frustumCulled = false; m.renderOrder = 6; scene.add(m); airy.push(m); return m;
   };
-  const state = { bear: 1, time: 0, air: 1, gloss: 1, wind: 1, lens: 1, mood: 0, ink: .10 };   // ink：場景描線比例 0–1
+  const state = { air: 1, gloss: 1, wind: 1, lens: 1, ink: .10 };   // ink：場景描線比例 0–1
   const INK = { win: .0042, desk: .0032, dome: .0012, drawer: .0032, cloud: .0012, near: .010, train: .010, boat: .008, items: .016, box: .012 };
   const parts = ['wall', 'win', 'desk', 'dome', 'drawer', 'cloud'];
-  const [{ GEO }, { TOON }, view, bearT, blinkT, toonT, detT, ...maps] = await Promise.all([
-    window.PRELOAD.module('geo.js'), window.PRELOAD.module('geo-bear.js'), tex('view.webp'), tex('bear.webp'), tex('blink.png'), tex('toon.webp'), tex('toon-d.webp'), ...parts.map(p => tex(`bake-${p}.webp`)),
+  const [{ GEO }, { TOON }, view, blinkT, toonT, detT, ...maps] = await Promise.all([
+    window.PRELOAD.module('geo.js'), window.PRELOAD.module('geo-bear.js'), tex('view.webp'), tex('blink.webp'), tex('toon.webp'), tex('toon-d.webp'), ...parts.map(p => tex(`bake-${p}.webp`)),
     document.fonts.load('700 60px "Bear Kai"', words.plate + words.tag + words.stand).catch(() => {})]);
   U.view.value = view;
   const M = {};
-  const home = { scene: new T.Scene(), clear: '#4c6d60', clearN: '#0d1620' };
+  const home = { scene: new T.Scene(), clear: '#4c6d60' };
   parts.forEach((p, i) => { M[p] = new T.Mesh(unpack(GEO[p]), baked(maps[i], { proj: p !== 'cloud' && EYE.home, rest: p === 'drawer' ? -.285 : 0, sway: p === 'win' ? .035 : p === 'desk' ? .012 : 0 })); M[p].userData.key = 'bake-' + p; home.scene.add(M[p]); if (INK[p]) inked(M[p], INK[p], { sway: p === 'win' ? .035 : p === 'desk' ? .012 : 0 }); });
 
   EYE.home.solid = parts.filter(p => p !== 'cloud').map(p => [M[p].geometry, p === 'drawer' ? -.285 : 0]);
   const out = new T.Mesh(new T.PlaneGeometry(4.6, 2.875), new T.ShaderMaterial({ uniforms: { ...U, map: { value: view } }, vertexShader: `varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader: `uniform sampler2D map;uniform float night,air,t;varying vec2 u;${NOISE}void main(){vec3 c=texture2D(map,u).rgb;
-      if(night>0.){float l=dot(c,vec3(.3,.6,.1));vec3 n=vec3(l)*mix(vec3(.13,.20,.36),c,.25);vec2 q=u*vec2(320.,200.);float s=step(.9965,hash(vec3(floor(q),1.)))*smoothstep(.5,.1,length(fract(q)-.5))*smoothstep(.56,.75,u.y);n+=s*(.6+.4*sin(t*2.+q.x));
-        float m=distance(u*vec2(1.6,1.),vec2(.33*1.6,.80));n+=vec3(1.,.95,.8)*(smoothstep(.030,.027,m)+.20*exp(-m*9.));c=mix(c,n,night);}gl_FragColor=vec4(c,1.);}` }));
+    fragmentShader: `uniform sampler2D map;uniform float air,t;varying vec2 u;${NOISE}void main(){vec3 c=texture2D(map,u).rgb;
+      gl_FragColor=vec4(c,1.);}` }));
   out.position.set(.1, .40, -3.4); home.scene.add(out);
 
   const bear = makeToon(TOON, toonT, blinkT, detT); bear.root.position.set(.055, -.05, -.56); home.scene.add(bear.root);
-  // 原圖平面版，留著比較
-  const flatU = { map: { value: bearT }, lid: { value: blinkT }, t: U.t, blink: { value: 0 }, night: U.night };
-  const fg = new T.PlaneGeometry(.835, 1, 24, 28); fg.translate(0, .5, 0);
-  const flat = new T.Mesh(fg, new T.ShaderMaterial({ uniforms: flatU, transparent: true,
-    vertexShader: `uniform float t;varying vec2 u;void main(){u=uv;vec3 p=position;float a=length((uv-vec2(.53,.66))/vec2(.5,.36)),b=length((uv-vec2(.5,.1))/vec2(.62,.42));
-      p.z+=.13*sqrt(max(0.,1.-a*a))+.09*sqrt(max(0.,1.-b*b))*smoothstep(.55,.2,uv.y);float br=sin(t*1.35);p.y*=1.+.007*br;p.x*=1.+.004*br*smoothstep(.6,.1,uv.y);p.x+=sin(t*.52)*.012*uv.y*uv.y;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
-    fragmentShader: `uniform sampler2D map,lid;uniform float blink,night;varying vec2 u;void main(){vec4 c=texture2D(map,u);if(c.a<.02)discard;vec2 q=(vec2(u.x*808.,(1.-u.y)*968.)-vec2(180.,338.))/vec2(390.,95.);
-      if(q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.){vec4 l=texture2D(lid,vec2(q.x,1.-q.y));c.rgb=mix(c.rgb,l.rgb,l.a*blink);}float side=smoothstep(.95,.05,u.x);
-      c.rgb*=mix(vec3(.80,.74,.70),vec3(1.05,.99,.90),side*.65+.35*u.y);c.rgb*=mix(.72,1.,smoothstep(.0,.26,u.y))*mix(vec3(1.),vec3(.42,.42,.5),night);gl_FragColor=c;}` }));
-  flat.position.set(.055, -.05, -.50); flat.renderOrder = 1; home.scene.add(flat);
-
   // 桌板與抽屜之間的縫：抽屜內側的貼圖是打開時的亮度，關著時不該透光
   const lip = new T.Mesh(new T.PlaneGeometry(1.29, .024), new T.MeshBasicMaterial({ color: '#2a180d' })); lip.position.set(0, -.061, .394); home.scene.add(lip);
 
   const glassMat = new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, uniforms: U,
     vertexShader: `varying vec3 n,v,w;void main(){vec4 p=modelViewMatrix*vec4(position,1.);n=normalMatrix*normal;v=-p.xyz;w=normalize(mat3(modelMatrix)*normal);gl_Position=projectionMatrix*p;}`,
-    fragmentShader: `uniform float night;varying vec3 n,v,w;void main(){vec3 N=normalize(n),V=normalize(v);float f=1.-abs(dot(N,V));float a=.035+.62*pow(f,3.2);float az=atan(w.x,w.z),el=w.y;
+    fragmentShader: `varying vec3 n,v,w;void main(){vec3 N=normalize(n),V=normalize(v);float f=1.-abs(dot(N,V));float a=.035+.62*pow(f,3.2);float az=atan(w.x,w.z),el=w.y;
       float s=smoothstep(.10,.03,abs(az+.86))*smoothstep(-.05,.0,el)*smoothstep(.86,.5,el);s+=.55*smoothstep(.035,.0,abs(az+.66))*smoothstep(-.05,.0,el)*smoothstep(.8,.45,el);s+=.25*smoothstep(.09,.0,abs(az-1.02))*smoothstep(-.05,.0,el)*smoothstep(.7,.3,el);
-      a+=gl_FrontFacing?.42*s*(1.-.6*night):.0;gl_FragColor=vec4(mix(mix(vec3(1.,.93,.80),vec3(1.),s),vec3(.55,.66,.85),night*.8),clamp(a*(1.-.35*night),0.,.8));}` });
+      a+=gl_FrontFacing?.42*s:.0;gl_FragColor=vec4(mix(vec3(1.,.93,.80),vec3(1.),s),clamp(a,0.,.8));}` });
   const shine = new T.Scene();   // 桌上的玻璃罩等景深算完才疊上去，輪廓與反光清楚，後面失焦的東西也不會露出清楚的碎塊
   const glass = (into, x, y, z, r, h) => {
     const p = [], k = h - r * .92; p.push(new T.Vector2(r * 1.03, 0), new T.Vector2(r, .008));
@@ -306,19 +292,19 @@ async function start() {
       for (let i = 0; i < m; i++) for (let k = 0; k < 4; k++) { const e = o + i * 4, j = (k + 1) % 4; I.push(e + k, e + j, e + 4 + j, e + k, e + 4 + j, e + 4 + k); } const e = o + m * 4; I.push(o, o + 2, o + 1, o, o + 3, o + 2, e, e + 1, e + 2, e, e + 2, e + 3); };
     for (let c = 0; c < 4; c++) { slab(0, c, -.0012, car + .0012); slab(1, c, 0, car); slab(2, c, 0, car); for (let i = 0; i < 5; i++) slab(3, c, car * (i + .18) / 5, car * (i + .82) / 5); }
     const g = new T.BufferGeometry(), pa = new T.Float32BufferAttribute(P, 3); g.setAttribute('position', pa); g.setAttribute('c', new T.Float32BufferAttribute(C, 3)); g.setAttribute('q', new T.Float32BufferAttribute(S.map(s => s[4]), 1)); g.setIndex(I);
-    const m = new T.Mesh(g, new T.ShaderMaterial({ side: T.DoubleSide, uniforms: U, vertexShader: `attribute vec3 c;attribute float q;varying vec3 k;varying float w;void main(){k=c;w=step(2.5,q);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);if(q<.5)gl_Position.z+=.0009*gl_Position.w;}`, fragmentShader: `uniform float night;varying vec3 k;varying float w;void main(){gl_FragColor=vec4(mix(k,mix(k*vec3(.40,.44,.60),vec3(1.,.80,.42),w),night),1.);}` }));
+    const m = new T.Mesh(g, new T.ShaderMaterial({ side: T.DoubleSide, uniforms: U, vertexShader: `attribute vec3 c;attribute float q;varying vec3 k;varying float w;void main(){k=c;w=step(2.5,q);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);if(q<.5)gl_Position.z+=.0009*gl_Position.w;}`, fragmentShader: `varying vec3 k;varying float w;void main(){gl_FragColor=vec4(k,1.);}` }));
     m.frustumCulled = false; m.visible = false; home.scene.add(m);
     return u => { m.visible = u > 0 && u < 1; if (!m.visible) return; const head = u * (L + all); for (let i = 0; i < S.length; i++) { const [c, a, y, z] = S[i], s = clamp(head - c * (car + gap) - car + a, 0, L), p = at(s), b = at(s + .004), d = at(s - .004), dx = b[0] - d[0], dz = b[1] - d[1], l = Math.hypot(dx, dz) || 1, on = head - c * (car + gap) > .001 && head - c * (car + gap) - car < L - .001 ? 1 : 0; pa.setXYZ(i, p[0] - dz / l * y * on, .0897 + z * on, p[1] + dx / l * y * on); } pa.needsUpdate = true; };
   })();
 
   const steam = new T.Mesh(new T.PlaneGeometry(.085, .2), new T.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: U, vertexShader: `varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader: `uniform float t,night;varying vec2 u;float w(float o){float x=.5+.16*sin(u.y*7.-t*1.1+o)*u.y+.07*sin(u.y*15.-t*1.7+o*2.);return smoothstep(.13*(.4+u.y),.0,abs(u.x-x));}
-      void main(){float a=(w(0.)+.6*w(2.4))*smoothstep(0.,.18,u.y)*smoothstep(1.,.35,u.y);gl_FragColor=vec4(1.,.96,.88,a*mix(.26,.14,night));}` }));
+    fragmentShader: `uniform float t;varying vec2 u;float w(float o){float x=.5+.16*sin(u.y*7.-t*1.1+o)*u.y+.07*sin(u.y*15.-t*1.7+o*2.);return smoothstep(.13*(.4+u.y),.0,abs(u.x-x));}
+      void main(){float a=(w(0.)+.6*w(2.4))*smoothstep(0.,.18,u.y)*smoothstep(1.,.35,u.y);gl_FragColor=vec4(1.,.96,.88,a*.26);}` }));
   steam.position.set(.30, .185, .13); steam.renderOrder = 3; home.scene.add(steam);
   const beacon = glow(home.scene, -.171, .118, .204, .05, '#ffd58a', .7);
-  glow(home.scene, .715, .465, -.03, .34, '#ffb45e', .34, 1, 2.2);
-  const airGlow = [glow(home.scene, -.55, .72, -1.2, 1.9, '#ffd9a6', .12, 1, .0), glow(home.scene, .35, .75, -1.2, 1.4, '#ffe6c0', .06, 1, .0)];
-  beams(home.scene, [[-1.55, 1.42, .55, .085, .30], [-1.22, 1.45, .50, .10, .36], [-.86, 1.47, .46, .085, .28], [-.42, 1.50, .40, .07, .18]], [.62, -.46, -.72], 2.6, '#ffd6a0', '#16233c');
+  glow(home.scene, .715, .465, -.03, .34, '#ffb45e', .34);
+  const airGlow = [glow(home.scene, -.55, .72, -1.2, 1.9, '#ffd9a6', .12), glow(home.scene, .35, .75, -1.2, 1.4, '#ffe6c0', .06)];
+  beams(home.scene, [[-1.55, 1.42, .55, .085, .30], [-1.22, 1.45, .50, .10, .36], [-.86, 1.47, .46, .085, .28], [-.42, 1.50, .40, .07, .18]], [.62, -.46, -.72], 2.6, '#ffd6a0');
   dust(home.scene, 70, [-1.4, .05, -.9], [1.0, 1.2, .55], .012, .9);
   home.step = dt => {
     M.cloud.position.set(.012 * Math.sin(U.t.value * .22), .004 * Math.sin(U.t.value * .6), .006 * Math.cos(U.t.value * .2));
@@ -326,12 +312,13 @@ async function start() {
   };
 
   /* ---------- 遊戲區、工具區：開場時由 warm() 全部搭好 ---------- */
-  const skyDome = (frag, r = 70) => { const m = new T.Mesh(new T.SphereGeometry(r, 48, 32), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, uniforms: U, vertexShader: `varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`, fragmentShader: `uniform float night,t,air;varying vec3 d;${NOISE}void main(){vec3 n=normalize(d);vec3 c;${frag}gl_FragColor=vec4(c,1.);}` })); m.renderOrder = -10; return m; };
+  const skyDome = (frag, r = 70) => { const m = new T.Mesh(new T.SphereGeometry(r, 48, 32), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, uniforms: U, vertexShader: `varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`, fragmentShader: `uniform float t,air;varying vec3 d;${NOISE}void main(){vec3 n=normalize(d);vec3 c;${frag}gl_FragColor=vec4(c,1.);}` })); m.renderOrder = -10; return m; };
   // 不會變的天空先畫成一張環景圖，之後每格只要貼圖，不必重算水彩紋
+  const redo = [];
   const paperSky = frag => {
-    const rt = new T.WebGLRenderTarget(1536, 768, { depthBuffer: false, wrapS: T.RepeatWrapping }), sc = new T.Scene(); sc.add(new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ depthTest: false, uniforms: { night: { value: 0 } }, vertexShader: `varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}`, fragmentShader: `uniform float night;varying vec2 u;${NOISE}void main(){float a=(u.x-.5)*6.2831853,b=(u.y-.5)*3.1415927;vec3 n=vec3(sin(a)*cos(b),sin(b),-cos(a)*cos(b)),c;${frag}gl_FragColor=vec4(c,1.);}` })));
-    gl.setRenderTarget(rt); gl.render(sc, flatCam); gl.setRenderTarget(null);
-    const m = skyDome(`float a=atan(n.x,-n.z);c=texture2D(sky,vec2(a/6.2831853+.5,asin(clamp(n.y,-1.,1.))/3.1415927+.5)).rgb;c=mix(c,c*vec3(.16,.22,.36),night);`); m.material.uniforms = { ...U, sky: { value: rt.texture } }; m.material.fragmentShader = 'uniform sampler2D sky;' + m.material.fragmentShader; return m;
+    const rt = new T.WebGLRenderTarget(1536, 768, { depthBuffer: false, wrapS: T.RepeatWrapping }), sc = new T.Scene(); sc.add(new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ depthTest: false, vertexShader: `varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}`, fragmentShader: `varying vec2 u;${NOISE}void main(){float a=(u.x-.5)*6.2831853,b=(u.y-.5)*3.1415927;vec3 n=vec3(sin(a)*cos(b),sin(b),-cos(a)*cos(b)),c;${frag}gl_FragColor=vec4(c,1.);}` })));
+    const paint = () => { gl.setRenderTarget(rt); gl.render(sc, flatCam); gl.setRenderTarget(null); }; paint(); redo.push(paint);
+    const m = skyDome(`float a=atan(n.x,-n.z);c=texture2D(sky,vec2(a/6.2831853+.5,asin(clamp(n.y,-1.,1.))/3.1415927+.5)).rgb;`); m.material.uniforms = { ...U, sky: { value: rt.texture } }; m.material.fragmentShader = 'uniform sampler2D sky;' + m.material.fragmentShader; return m;
   };
   const MOVING = ['train', 'boat', 'key'];   // 會動的東西不貼底圖
   async function loadZone(name, file, keys, opt) {
@@ -344,11 +331,11 @@ async function start() {
   const BUILD = {
     async games() {
       const [z, hang] = await Promise.all([loadZone('games', 'geo-games.js', ['far', 'near', 'land', 'green', 'out', 'table', 'train', 'boat', 'key'], k => ({ fog: 0, sea: k === 'far', felt: k === 'land', cut: k === 'table' ? -26 : 0, sway: k === 'green' ? .10 : 0 })), tex('hang.webp')]);
-      z.clear = '#a9d0e8'; z.clearN = '#0f1c33'; const s = z.scene;
+      z.clear = '#a9d0e8'; const s = z.scene;
       // 天空是一張水彩染過的背景紙；視線往下看出桌面時接回木頭色
-      s.add(paperSky(`float w=vn(n*3.2)*.5+vn(n*7.+3.)*.27+vn(n*15.)*.14+vn(n*31.)*.09,e=n.y+w*.20;c=mix(vec3(.953,.902,.812),vec3(.749,.867,.894),smoothstep(.10,.23,e));c=mix(c,vec3(.435,.690,.839),smoothstep(.23,.54,e));c*=.985+.03*vn(n*160.);c=mix(c,vec3(.55,.38,.25),smoothstep(-.26,-.40,n.y));c=mix(c,mix(vec3(.10,.17,.33),vec3(.04,.07,.15),smoothstep(-.02,.5,n.y)),night);`));
-      const lamp = glow(s, 3.45, 2.22, -.62, 1.3, '#ffdc96', .8, 1, 1.6), sway = hung(s, hang);
-      beams(s, [[-13, 13, -2, .9, .12], [-9.5, 13.6, -4, 1.2, .13], [-5, 14, -7, 1.0, .10]], [.80, -.62, -.42], 22, '#ffe3b0', '#1b2c4c'); dust(s, 70, [-6, .8, -4], [6, 5.5, 5], .062, .85);
+      s.add(paperSky(`float w=vn(n*3.2)*.5+vn(n*7.+3.)*.27+vn(n*15.)*.14+vn(n*31.)*.09,e=n.y+w*.20;c=mix(vec3(.953,.902,.812),vec3(.749,.867,.894),smoothstep(.10,.23,e));c=mix(c,vec3(.435,.690,.839),smoothstep(.23,.54,e));c*=.985+.03*vn(n*160.);c=mix(c,vec3(.55,.38,.25),smoothstep(-.26,-.40,n.y));`));
+      const lamp = glow(s, 3.45, 2.22, -.62, 1.3, '#ffdc96', .8), sway = hung(s, hang);
+      beams(s, [[-13, 13, -2, .9, .12], [-9.5, 13.6, -4, 1.2, .13], [-5, 14, -7, 1.0, .10]], [.80, -.62, -.42], 22, '#ffe3b0'); dust(s, 70, [-6, .8, -4], [6, 5.5, 5], .062, .85);
       // 發條鑰匙跟著火車走，自己慢慢轉
       const { train, key, boat } = z.M, kb = key.geometry.boundingBox || (key.geometry.computeBoundingBox(), key.geometry.boundingBox), kc = kb.getCenter(V3()), wind = new T.Group(); wind.position.set(kc.x, 0, kc.z); key.position.set(-kc.x, 0, -kc.z); wind.add(key); train.add(wind);
       // 船底的影子
@@ -357,11 +344,11 @@ async function start() {
       return z;
     },
     async tools() {
-      const z = await loadZone('tools', 'geo-tools.js', ['items', 'box'], () => ({ fog: 0 })); z.clear = '#5f8a78'; z.clearN = '#0c1019'; const s = z.scene;
-      s.add(skyDome(`float e=n.y;c=mix(vec3(.30,.47,.40),vec3(.52,.68,.60),smoothstep(-.05,.6,e));c=mix(c,vec3(.93,.72,.50),smoothstep(-.10,-.20,e));c=mix(c,mix(vec3(.05,.05,.07),vec3(.30,.40,.62),smoothstep(.2,.9,e)),night);`));
+      const z = await loadZone('tools', 'geo-tools.js', ['items', 'box'], () => ({ fog: 0 })); z.clear = '#5f8a78'; const s = z.scene;
+      s.add(skyDome(`float e=n.y;c=mix(vec3(.30,.47,.40),vec3(.52,.68,.60),smoothstep(-.05,.6,e));c=mix(c,vec3(.93,.72,.50),smoothstep(-.10,-.20,e));`));
       if (!window.SITE.tools.length) { const p = label(words.stand, .93, .155, '#f1dcab', '#4a2a12', 60); p.position.set(.15, .125, -.49); s.add(p); }   // 有工具上架後就不掛「準備中」
       const lens = new T.Mesh(new T.CircleGeometry(1.02, 48), new T.MeshBasicMaterial({ color: '#fff3da', transparent: true, opacity: .13, depthWrite: false, side: T.DoubleSide })); lens.position.set(6, 1.75, -2.3); lens.rotation.set(-.17, -.45, 0, 'YXZ'); s.add(lens);
-      beams(s, [[2.3, 8.6, 1.9, 1.5, .22], [1.7, 8.8, 1.2, .8, .14]], [-.27, -1, -.50], 10, '#ffdcae', '#ffb867'); beams(s, [[5.5, 8, 3.5, .8, .14], [-.5, 8.4, 2.4, .7, .09]], [-.42, -.95, -.52], 10.5, '#ffdcae', '#243a5e'); dust(s, 90, [-5, .1, -6], [5, 6, 4], .058, .85);
+      beams(s, [[2.3, 8.6, 1.9, 1.5, .22], [1.7, 8.8, 1.2, .8, .14]], [-.27, -1, -.50], 10, '#ffdcae'); beams(s, [[5.5, 8, 3.5, .8, .14], [-.5, 8.4, 2.4, .7, .09]], [-.42, -.95, -.52], 10.5, '#ffdcae'); dust(s, 90, [-5, .1, -6], [5, 6, 4], .058, .85);
       z.step = () => {}; return z;
     },
   };
@@ -369,7 +356,7 @@ async function start() {
   const HANG = [[-6.6, 7.0, -14.5, .95, 0, 0], [-1.3, 8.1, -17.6, .62, 1, 0], [3.6, 7.5, -15, .72, 0, 1], [11.4, 7.3, -15.2, .95, 1, 1]].map(([x, y, z, s, i, j]) => [x + .05 * s, y + .2 * s, z, s * 5, s * 3.125, [i / 2, 1 - (j + 1) * .3125, .5, .3125], [-.8 * s, .8 * s], .010])
     .concat([[-.6, 4.7, -8.2, .34], [.55, 5.3, -8.8, .27], [-2, 5.5, -9.2, .24]].map(([x, y, z, s], i) => [x, y, z, s * 2.4, s * 1.5, [i * 340 / 1024, 1 - 900 / 1024, 320 / 1024, 200 / 1024], [0], .022]));
   function hung(scene, map) {
-    const TOP = 26, cloth = new T.ShaderMaterial({ transparent: true, side: T.DoubleSide, uniforms: { ...U, map: { value: map } }, vertexShader: `varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`, fragmentShader: `uniform sampler2D map;uniform float night;varying vec2 u;void main(){vec4 c=texture2D(map,u);if(c.a<.04)discard;gl_FragColor=vec4(c.rgb*mix(vec3(1.),vec3(.28,.34,.50),night),c.a);}` });
+    const TOP = 26, cloth = new T.ShaderMaterial({ transparent: true, side: T.DoubleSide, uniforms: { ...U, map: { value: map } }, vertexShader: `varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`, fragmentShader: `uniform sampler2D map;varying vec2 u;void main(){vec4 c=texture2D(map,u);if(c.a<.04)discard;gl_FragColor=vec4(c.rgb,c.a);}` });
     const cord = new T.MeshBasicMaterial({ color: '#f6efe0', side: T.DoubleSide }), list = HANG.map(([x, y, z, w, h, [u, v, a, b], cords, k], i) => {
       const g = new T.PlaneGeometry(w, h), q = g.attributes.uv, o = new T.Group(); for (let n = 0; n < q.count; n++) q.setXY(n, u + q.getX(n) * a, v + q.getY(n) * b);
       const m = new T.Mesh(g, cloth); m.position.y = y - TOP; m.renderOrder = 2; o.add(m);
@@ -379,15 +366,7 @@ async function start() {
     return t => { for (const [o, k, p, f] of list) { o.rotation.z = k * U.wind.value * Math.sin(t * f + p); } };
   }
   const Z = { home }, loading = {};
-  const need = name => loading[name] ||= BUILD[name]().then(async z => { Z[name] = z; EYE[name].day(); if (nightOn) await dress(z.scene); z.step(0); gl.compile(z.scene, cam); return z; });
-
-  /* ---------- 夜晚貼圖：打開才下載 ---------- */
-  const nightTex = {}; let nightOn = false;
-  async function dress(scene) {
-    const jobs = []; scene.traverse(o => { const k = o.userData.key, u = o.material?.uniforms; if (k && u?.hasN) jobs.push((nightTex[k] ||= tex(k + '-n.webp').then(t => t)).then(t => { u.mapN.value = t; u.hasN.value = 1; }, () => {})); });
-    for (const k in Z) if (Z[k].scene === scene) jobs.push(EYE[k].dark());
-    await Promise.all(jobs);
-  }
+  const need = name => loading[name] ||= BUILD[name]().then(async z => { Z[name] = z; EYE[name].day(); z.step(0); gl.compile(z.scene, cam); return z; });
 
   /* ---------- 鏡頭 ---------- */
   let roam = false, pan = null, actT = 0, W = 1, H = 1, active = 'home', dpr = Math.min(devicePixelRatio || 1, 2), open = 0, openT = 0, yaw = 0, yawT = 0, tilt = 0, tiltT = 0;
@@ -450,12 +429,12 @@ async function start() {
   const unzoom = now => { zoom.to = 1; zoom.tx = zoom.ty = 0; if (now) zoom.z = 1, zoom.x = zoom.y = 0; zoomLimit(); wake(); };
 
   /* ---------- 轉場 ---------- */
-  const veil = { k: { value: 0 }, mode: { value: 0 }, asp: { value: 1 }, c: { value: V3(.5, .5, 0) }, t: U.t, night: U.night };
+  const veil = { k: { value: 0 }, mode: { value: 0 }, asp: { value: 1 }, c: { value: V3(.5, .5, 0) }, t: U.t };
   const vScene = new T.Scene(), flatCam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   vScene.add(new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, uniforms: veil, vertexShader: `varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}`,
-    fragmentShader: `uniform float k,mode,asp,t,night;uniform vec3 c;varying vec2 u;${NOISE}void main(){vec2 p=(u-c.xy)*vec2(asp,1.);float r=length(p),a;vec3 col;
-      if(mode<.5){float n=vn(vec3(p*2.6,t*.35))*.6+vn(vec3(p*6.5+3.,t*.5))*.28+vn(vec3(p*14.,t*.7))*.12;float e=k*1.9-.35;a=smoothstep(n+.28-r*.16,n-.22-r*.16,1.05-e);col=mix(vec3(.99,.93,.80),vec3(1.,.98,.92),n);col=mix(col,vec3(.16,.23,.38)+n*.14,night);}
-      else{float R=(1.-k)*1.5*max(1.,asp);a=smoothstep(R-.16,R+.10,r);col=mix(vec3(.20,.12,.07),vec3(.32,.20,.11),smoothstep(R+.5,R,r));col*=mix(1.,.4,night);}
+    fragmentShader: `uniform float k,mode,asp,t;uniform vec3 c;varying vec2 u;${NOISE}void main(){vec2 p=(u-c.xy)*vec2(asp,1.);float r=length(p),a;vec3 col;
+      if(mode<.5){float n=vn(vec3(p*2.6,t*.35))*.6+vn(vec3(p*6.5+3.,t*.5))*.28+vn(vec3(p*14.,t*.7))*.12;float e=k*1.9-.35;a=smoothstep(n+.28-r*.16,n-.22-r*.16,1.05-e);col=mix(vec3(.99,.93,.80),vec3(1.,.98,.92),n);}
+      else{float R=(1.-k)*1.5*max(1.,asp);a=smoothstep(R-.16,R+.10,r);col=mix(vec3(.20,.12,.07),vec3(.32,.20,.11),smoothstep(R+.5,R,r));}
       if(k>.995)a=1.;gl_FragColor=vec4(col,clamp(a,0.,1.));}` })));
   let tr = null;
   const ease = e => e < .5 ? 4 * e ** 3 : 1 - ((-2 * e + 2) ** 3) / 2;
@@ -629,8 +608,9 @@ async function start() {
     void main(){vec2 c=coc(u);vec3 o=texture2D(a,u).rgb;vec4 l=texture2D(bf,u),n=texture2D(bn,u);if(l.a>.004)o=mix(o,l.rgb/l.a,smoothstep(0.,.55,c.x));if(n.a>.004)o=mix(o,n.rgb/n.a,clamp(max(smoothstep(0.,.55,c.y),n.a*1.5),0.,1.));
     vec2 p=(u-.5)*vec2(min(asp,1.25),1.);o*=1.-.16*smoothstep(.36,.90,length(p));gl_FragColor=vec4(o,1.);}`);
   function lensSize() {
-    if (!state.lens) return; const w = Math.round(W * dpr), h = Math.round(H * dpr); if (rtA && rtA.width === w && rtA.height === h) return;
-    rtA?.dispose(); for (const t of soft) t.dispose(); rtA = new T.WebGLRenderTarget(w, h, { samples: 4, depthTexture: new T.DepthTexture(w, h) });
+    if (!state.lens) { rtA?.dispose(); rtA?.depthTexture.dispose(); for (const t of soft) t.dispose(); rtA = null; soft = []; return; }
+    const w = Math.round(W * dpr), h = Math.round(H * dpr); if (rtA && rtA.width === w && rtA.height === h) return;
+    rtA?.dispose(); rtA?.depthTexture.dispose(); for (const t of soft) t.dispose(); rtA = new T.WebGLRenderTarget(w, h, { samples: 4, depthTexture: new T.DepthTexture(w, h) });
     soft = [0, 1, 2].map(() => new T.WebGLRenderTarget(Math.max(1, w >> 2), Math.max(1, h >> 2), { depthBuffer: false })); sharp.value = rtA.texture; depthT.value = rtA.depthTexture;
   }
   // 焦距以場景單位計：far 從哪裡開始糊、到哪裡最糊；near 是焦點前方
@@ -646,31 +626,10 @@ async function start() {
     lensM.uniforms.bf.value = sf.texture; lensM.uniforms.bn.value = sn.texture; gl.setRenderTarget(null); full(lensM);
   }
 
-  /* ---------- 打光：最後疊一層光。主光源附近偏暖變亮，離得遠的地方偏冷變暗，第二光源補另一個顏色 ---------- */
-  const mood = { a: { value: V3() }, b: { value: V3() }, k: { value: 1 }, asp: veil.asp, night: U.night, t: U.t, ca: { value: V3() }, cb: { value: V3() }, cd: { value: V3() } };
-  const LIGHT = {   // a 主光、b 副光：位置、半徑；顏色以 .5 為不變
-    home: { a: [-.42, .95, -1.3, 1.05], b: [.55, .30, .1, .55], day: [[.60, .535, .47], [.57, .50, .44], [.40, .41, .47]], aN: [.62, .28, .10, .62], bN: [-.25, .95, -1.3, .75], dark: [[.92, .63, .38], [.46, .56, .78], [.33, .36, .50]] },
-    games: { a: [-5, 7.5, -12, 1.15], b: [3.5, 2.3, -.6, .40], day: [[.525, .51, .505], [.58, .51, .45], [.45, .46, .52]], aN: [3.5, 2.3, -.6, .50], bN: [-4, 6, -12, .9], dark: [[.80, .62, .42], [.48, .56, .74], [.36, .40, .54]] },
-    tools: { a: [.15, .5, -1.6, .80], b: [2.2, 5, -4, .9], day: [[.56, .535, .50], [.53, .51, .47], [.40, .41, .47]], aN: [.15, .4, -1.6, .62], bN: [-5, 5, -4, .8], dark: [[.80, .62, .42], [.44, .52, .70], [.34, .37, .50]] },
-  };
-  const moodM = new T.ShaderMaterial({ depthTest: false, depthWrite: false, transparent: true, blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.DstColorFactor, blendDst: T.SrcColorFactor, uniforms: mood, vertexShader: `varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}`,
-    fragmentShader: `uniform vec3 a,b,ca,cb,cd;uniform float k,asp,t,night;varying vec2 u;void main(){vec2 s=vec2(asp,1.)/max(1.,asp*.8);float da=length((u-a.xy)*s)/a.z,db=length((u-b.xy)*s)/b.z,fl=1.+night*.035*sin(t*7.)*sin(t*3.1);
-      vec3 c=mix(cd,ca,exp(-da*da*2.2)*fl);c=mix(c,cb,.75*exp(-db*db*2.6));c+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.99,78.23)))*43758.5)-.5)*.006;gl_FragColor=vec4(mix(vec3(.5),c,k),1.);}` });
-  const moodS = new T.Scene(), moodQ = new T.Mesh(new T.PlaneGeometry(2, 2), moodM); moodQ.frustumCulled = false; moodS.add(moodQ);
-  const mv = V3(), mw = V3();
-  function light() {
-    const L = LIGHT[active], n = U.night.value, z = zoom.z;
-    for (const [u, d, e] of [['a', L.a, L.aN], ['b', L.b, L.bN]]) { mv.set(d[0], d[1], d[2]).project(cam); mw.set(e[0], e[1], e[2]).project(cam); mood[u].value.set(lerp(mv.x, mw.x, n) / 2 + .5, lerp(mv.y, mw.y, n) / 2 + .5, lerp(d[3], e[3], n) * z); }
-    ['ca', 'cb', 'cd'].forEach((c, i) => mood[c].value.set(...L.day[i]).lerp(mv.set(...L.dark[i]), n));
-    gl.autoClear = false; gl.render(moodS, flatCam); gl.autoClear = true;
-  }
-
   /* ---------- 可切換的畫面設定 ---------- */
-  const want = { ink: 0, night: 0, air: 1, gloss: 1, wind: 1 };
+  const want = { ink: 0, air: 1, gloss: 1, wind: 1 };
   function apply(o, now) {
-    Object.assign(state, o); const hr = new Date().getHours(), dark = state.time === 1 || (state.time === 2 && (hr >= 18 || hr < 6));
-    want.air = state.air; want.gloss = state.gloss; want.wind = state.wind; want.ink = state.ink; lines.forEach(showInk); mood.k.value = state.mood; flat.visible = state.bear === 0; bear.root.visible = state.bear > 0; 
-    if (dark !== nightOn) { nightOn = dark; want.night = dark ? want.night : 0; if (dark) Promise.all(Object.values(Z).map(z => dress(z.scene))).then(() => { if (nightOn) { want.night = 1; if (now) U.night.value = 1; wake(); } }); }
+    Object.assign(state, o); for (const k in want) want[k] = state[k]; lines.forEach(showInk);
     if (now) for (const k in want) U[k].value = want[k];
     lensSize(); wake();
   }
@@ -699,7 +658,6 @@ async function start() {
   const play = async n => { await loadFace(); gest = { def: GEST[n], n, t: 0, from: last }; wake(); };
   const deal = () => { if (!bag.length) { const prev = bag.prev; bag = [...IDLE].sort(() => Math.random() - .5); if (bag[0] === prev) bag.push(bag.shift()); } return bag[0]; };
   function poke() {
-    if (!bear.root.visible) { yawnT = 0; return; }                    // 平面原圖只會打哈欠
     if (gest && POKE.includes(gest.n)) return;                         // 正在回應時，等牠做完
     const c = POKE.filter(n => n !== poked); poked = c[Math.floor(Math.random() * c.length)]; if (!calm.matches) play(poked).catch(() => { yawnT = 0; }); speak(poked);
   }
@@ -710,11 +668,11 @@ async function start() {
     const k = 1 - Math.exp(-dt * 2.2); hx += (tx * .55 - hx) * k; hy += (ty * .40 - hy) * k;
     act += ((watching ? 0 : 1) - act) * (1 - Math.exp(-dt * 2.6)); const was = actT; actT = (actT + dt) % ACT; if (was < 4.5 && actT >= 4.5 && act > .6 && yawnT < 0) yawnT = 0;
     if (yawnT >= 0) yawnT += dt; if (yawnT > 3) yawnT = -9;
-    if (faceOk && !gest && act > .6 && active === 'home' && !tr && bear.root.visible) { const n = deal(), at = n === 'nod' ? 8.4 : 11.2; if (was < at && actT >= at) { bag.prev = bag.shift(); play(n); } }
+    if (faceOk && !gest && act > .6 && active === 'home' && !tr) { const n = deal(), at = n === 'nod' ? 8.4 : 11.2; if (was < at && actT >= at) { bag.prev = bag.shift(); play(n); } }
     yk = clamp(yk + (gest ? -dt * 6 : dt * 3), 0, 1); if (gest && yk === 0) yawnT = -9;
     const yn = yawnT > 0 ? yk * ss(0, .9, yawnT) * (1 - ss(1.9, 2.9, yawnT)) : 0; U.yawn.value = yn + .06 * Math.sin(t * 1.35);
     nextBlink -= dt; let bl = 0; if (nextBlink < 0) { const q = -nextBlink / .30; bl = Math.min(1, Math.sin(Math.min(1, q) * Math.PI) * 1.35); if (q >= 1) nextBlink = Math.random() < .22 ? .12 : 2.2 + Math.random() * 3.6; }
-    const shut = Math.max(bl, ss(.35, .75, yn)); flatU.blink.value = bl > .4 ? 1 : 0; const tw = Math.sin(t * .9) > .97 ? Math.sin(t * 40) : 0;
+    const shut = Math.max(bl, ss(.35, .75, yn)); const tw = Math.sin(t * .9) > .97 ? Math.sin(t * 40) : 0;
     const mix = (a, b) => a + (b - a) * act, yw = mix(hx, key(KEY.yaw, actT)), py = mix(hy * .8, key(KEY.pitch, actT)) - (actT > 4.5 && actT < 7.6 ? (1 - act) * yn * .10 : 0);
     let pose = { yaw: clamp(yw, -.16, .16), gx: mix(clamp(hx * 16, -5, 5), key(KEY.gx, actT)), pitch: py + .010 * Math.sin(t * .8), roll: mix(-hx * .04, key(KEY.roll, actT)) + .005 * Math.sin(t * .37), breath: Math.sin(t * 1.35) + yn * 1.4, blink: shut, ear: tw };
     if (gest) {
@@ -729,12 +687,11 @@ async function start() {
     U.t.value += dt; if (tr) { pan = null; runTransition(dt); } else if (cur.d === 3) set(goal(active)); else if (pan) { pan.t = Math.min(1, pan.t + dt / .8); blend(pan.a, pan.b, ss(0, 1, pan.t)); if (pan.t >= 1) pan = null; }
     wander(dt); const k = 1 - Math.exp(-dt * 5); yaw += (yawT - yaw) * k; tilt += (tiltT - tilt) * k; open += (openT - open) * (1 - Math.exp(-dt * 4.2));
     const kz = 1 - Math.exp(-dt * 11); zoom.z *= (zoom.to / zoom.z) ** kz; zoom.x += (zoom.tx - zoom.x) * kz; zoom.y += (zoom.ty - zoom.y) * kz;
-    for (const k in EYE) for (const q of [EYE[k].u.pk, EYE[k].u.pkN]) if (q.to) q.value = Math.min(1, q.value + dt * 1.6);
+    for (const k in EYE) { const q = EYE[k].u.pk; if (q.to) q.value = Math.min(1, q.value + dt * 1.6); }
     for (const q in want) U[q].value += (want[q] - U[q].value) * (1 - Math.exp(-dt * 3.2));
-    airGlow.forEach(s => { s.userData.k = U.air.value; }); for (const m of airy) m.visible = U.air.value > .01; for (const s of sprites) s.material.opacity = s.userData.o * lerp(s.userData.k, s.userData.kn, U.night.value);
+    airGlow.forEach(s => { s.userData.k = U.air.value; }); for (const m of airy) m.visible = U.air.value > .01; for (const s of sprites) s.material.opacity = s.userData.o * s.userData.k;
     if (!calm.matches || dt === 0) bearStep(dt); Z[active].step(calm.matches ? 0 : dt);
   }
-  const cA = new T.Color(), cB = new T.Color();
   function draw() {
     const z = Z[active]; M.drawer.position.z = -.285 * (1 - open);
     dir.copy(cur.dir).applyAxisAngle(ax, yaw); dir.y += tilt * (active === 'home' ? 1 : .4); dir.normalize();
@@ -742,20 +699,20 @@ async function start() {
     cam.position.copy(cur.at).addScaledVector(dir, cur.d); cam.up.set(0, 1, 0); cam.lookAt(cur.at); const iz = 1 / zoom.z; cam.setViewOffset(W, H, W / 2 + zoom.x - cur.cx * iz, H / 2 + zoom.y - cur.cy * iz, W * iz, H * iz); cam.updateMatrixWorld();
     U.px.value.set(2 / W, 2 / H, H / (2 * cur.tan) * zoom.z); U.ph.value = H * dpr;
     // 貝比熊大致面向鏡頭，換角度看時頭和身體不會前後錯開
-    bear.root.rotation.y = flat.rotation.y = .94 * Math.atan2(cam.position.x - .055, cam.position.z + .56);
-    steam.quaternion.copy(cam.quaternion); gl.setClearColor(cA.set(z.clear).lerp(cB.set(z.clearN), U.night.value)); gl.info.reset(); gl.autoClear = true;
+    bear.root.rotation.y = .94 * Math.atan2(cam.position.x - .055, cam.position.z + .56);
+    steam.quaternion.copy(cam.quaternion); gl.setClearColor(z.clear); gl.info.reset(); gl.autoClear = true;
     if (state.lens && rtA) {
       gl.setRenderTarget(rtA); gl.render(z.scene, cam); lens();
     } else { gl.setRenderTarget(null); gl.render(z.scene, cam); }
     if (active === 'home') { gl.autoClear = false; gl.render(shine, cam); gl.autoClear = true; }
-    if (mood.k.value > .01) light();
     if (veil.k.value > .001) { gl.autoClear = false; gl.render(vScene, flatCam); gl.autoClear = true; }
     placePins(); placeSpots(); bear.u.inkW.value = zoom.z ** -.35;
   }
   /* 只在看得到的時候畫；太慢就自動降解析度 */
-  let on = false, hold = !window.PRELOAD.open, seen = true, slow = 0, until = 0, fps = 60, told = 0, halt = false;
+  let on = false, hold = !window.PRELOAD.open, seen = true, slow = 0, until = 0, fps = 60, told = 0, halt = false, drawn = 0;
   const wake = () => { until = performance.now() + 2500; if (!on && seen && !halt && !hold && !document.hidden) { on = true; clock.getDelta(); requestAnimationFrame(loop); } };
   function loop(now) {
+    if (now - drawn < 10 && !halt) { requestAnimationFrame(loop); return; } drawn = now;   // 120Hz 以上的螢幕隔格畫，省一半電
     if (halt || !seen || document.hidden || (calm.matches && !tr && now > until)) { on = false; return; }
     const raw = clock.getDelta(); step(Math.min(raw, .05)); draw();
     if (raw > .001 && raw < .5) fps += (1 / raw - fps) * .06; if (now - told > 700) { told = now; window.REVIEW?.fps(fps, dpr); }
@@ -765,10 +722,12 @@ async function start() {
   }
   new IntersectionObserver(([e]) => { seen = e.isIntersecting; if (seen) wake(); }).observe(hero);
   document.addEventListener('visibilitychange', wake);
-  canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); halt = true; canvas.classList.remove('on'); hero.classList.remove('live'); window.STAGE = null; });
+  // 手機切到別的 App 太久，系統會收回 3D：先換成靜態圖，還回來時重畫只存在顯示記憶體裡的東西，再接著動
+  canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); halt = true; canvas.classList.remove('on'); hero.classList.remove('live'); hush(); if (roam) free(false, true); if (tr) { tr.done(); tr = null; } window.STAGE = null; window.UI.poster(); });
+  canvas.addEventListener('webglcontextrestored', () => { for (const k in EYE) EYE[k].again(); for (const f of redo) f(); halt = false; window.STAGE = STAGE; active = Z[window.UI.now] ? window.UI.now : 'home'; unzoom(true); level(); settle(active); step(0); draw(); canvas.classList.add('on'); hero.classList.add('live'); wake(); });
   new ResizeObserver(resize).observe(hero);
   document.fonts.ready.then(() => { for (const q of pins) q.w = q.el.offsetWidth; resize(); });
-  window.STAGE = { go, look: apply };
+  const STAGE = window.STAGE = { go, look: apply };
   apply(window.LOOK || {}, true); set(goal('home')); step(0); resize();
   const first = window.UI.now; if (first !== 'home') { await need(first); active = first; set(goal(first)); draw(); }
   canvas.classList.add('on'); hero.classList.add('live'); wake();
@@ -777,18 +736,18 @@ async function start() {
   const probe = new T.WebGLRenderTarget(8, 8), rooms = ['home', ...Object.keys(BUILD)];
   for (const [i, name] of rooms.entries()) {
     try {
-      if (name !== 'home') await need(name); await EYE[name].day(); if (nightOn) await dress(Z[name].scene);
+      if (name !== 'home') await need(name); await EYE[name].day();
       if (hold) { gl.setRenderTarget(probe); gl.render(Z[name].scene, cam); gl.setRenderTarget(null); }
     } catch (e) { delete loading[name]; console.warn(e); }
     window.PRELOAD.built((i + 1) / rooms.length); await new Promise(r => setTimeout(r));
   }
   probe.dispose(); await loadFace().catch(() => {}); if (hold) { step(0); draw(); }
-  window.__room = { EYE, GEST, play, poke, speak, DRIFT, drift, gest: () => gest && [gest.n, gest.t], loadFace, set free(v) { free(v, true); }, act: v => { actT = v; act = 1; look.until = 0; }, turn: v => { yaw = yawT = v; drift.at = 1e9; }, tip: v => { tilt = tiltT = v; drift.at = 1e9; }, cam2: () => [yawT, tiltT, yaw], zoom, zoomAt, unzoom, spots, Z, T, bear, step, draw, need, apply, U, cam, stop: () => { halt = true; }, info: () => ({ ...gl.info.render }), tr: () => tr && [tr.phase, tr.t, veil.k.value], snap: async (name, o) => { if (name !== 'home') await need(name); await EYE[name].day(); EYE[name].u.pk.value = 1; tr = null; active = name; if (o) { apply(o, true); if (nightOn) { await dress(Z[name].scene); want.night = U.night.value = 1; } } settle(name); yaw = yawT = 0; step(0); draw(); } };
+  window.__room = { EYE, GEST, play, poke, speak, DRIFT, drift, gest: () => gest && [gest.n, gest.t], loadFace, set free(v) { free(v, true); }, act: v => { actT = v; act = 1; look.until = 0; }, turn: v => { yaw = yawT = v; drift.at = 1e9; }, tip: v => { tilt = tiltT = v; drift.at = 1e9; }, cam2: () => [yawT, tiltT, yaw], zoom, zoomAt, unzoom, spots, Z, T, bear, step, draw, need, apply, U, cam, stop: () => { halt = true; }, info: () => ({ ...gl.info.render }), tr: () => tr && [tr.phase, tr.t, veil.k.value], snap: async (name, o) => { if (name !== 'home') await need(name); await EYE[name].day(); EYE[name].u.pk.value = 1; tr = null; active = name; if (o) { apply(o, true); } settle(name); yaw = yawT = 0; step(0); draw(); } };
 }
 
 /* 模型資料由 build/slim.mjs 壓過，解回原本的排列；沒壓過的（d）也讀得懂 */
 function bytes(g) {
-  const un = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)); if (g.d) return un(g.d);
+  const un = s => typeof s === 'string' ? Uint8Array.from(atob(s), c => c.charCodeAt(0)) : s; if (g.d) return un(g.d);
   const n = g.n, third = g.face ? 4 : 2, size = g.b === 4 ? 4 : 2, io = Math.ceil(n * (12 + third) / 4) * 4, a = new Uint8Array(io + g.i * size), [p, q, r, idx] = g.s.map(un), t = new Uint8Array(n * 4);
   MESH.decodeVertexBuffer(a.subarray(0, n * 8), n, 8, p); MESH.decodeVertexBuffer(a.subarray(n * 8, n * 12), n, 4, q); MESH.decodeVertexBuffer(t, n, 4, r);
   for (let i = 0; i < n; i++) for (let k = 0; k < third; k++) a[n * 12 + i * third + k] = t[i * 4 + k];

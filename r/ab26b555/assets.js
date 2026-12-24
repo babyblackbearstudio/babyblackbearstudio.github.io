@@ -27,7 +27,7 @@ window.ASSETS = [
   ["assets/bake-win-s.webp", 156004, "s"],
   ["assets/bake-win.webp", 505242, "l"],
   ["assets/bear.webp", 32502, ""],
-  ["assets/blink.png", 35194, ""],
+  ["assets/blink.webp", 19216, ""],
   ["c/cg-1996.7ef8becab3.webp", 28032, "p"],
   ["c/cg-2004.7c2b8a1f4a.webp", 37332, "p"],
   ["c/cg-2008.b89557efa5.webp", 47342, "p"],
@@ -85,7 +85,7 @@ window.FILES = {
  "assets/bake-win-s.webp": "c/bake-win-s.28c5515b92.webp",
  "assets/bake-win.webp": "c/bake-win.9f15863156.webp",
  "assets/bear.webp": "c/bear.a914594829.webp",
- "assets/blink.png": "c/blink.6697abcf5a.png",
+ "assets/blink.webp": "c/blink.8563677831.webp",
  "assets/cg-1996.webp": "c/cg-1996.7ef8becab3.webp",
  "assets/cg-2004.webp": "c/cg-2004.7c2b8a1f4a.webp",
  "assets/cg-2008.webp": "c/cg-2008.b89557efa5.webp",
@@ -120,5 +120,10 @@ window.FILES = {
  "geo-bear.js": "c/geo-bear.093db63388.js",
  "geo-games.js": "c/geo-games.4b341f9246.js",
  "geo-tools.js": "c/geo-tools.daa508e9de.js",
- "geo.js": "c/geo.d46dbc8785.js"
+ "geo.js": "c/geo.d46dbc8785.js",
+ "geo-bear.bin": "c/geo-bear.c029a76d47.bin",
+ "geo-games.bin": "c/geo-games.958ad93c21.bin",
+ "geo-tools.bin": "c/geo-tools.aa0667a886.bin",
+ "geo.bin": "c/geo.253635f9f8.bin",
+ "lib/": "c/lib-80e4684912/"
 };
